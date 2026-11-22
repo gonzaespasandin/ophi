@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\AuthService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -20,12 +21,29 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
+        $data = $request->validate([
             'email' => 'required|email',
             'password' => 'required',
+            // Solo lo mandan las apps nativas: con él, el login emite un token en
+            // lugar de abrir una sesión con cookies.
+            'device_name' => 'sometimes|string|max:255',
         ]);
 
+        // Auth::attempt usa cada clave salvo password como filtro de la consulta,
+        // así que device_name no puede llegarle.
+        $credentials = Arr::only($data, ['email', 'password']);
+
         try {
+            if (isset($data['device_name'])) {
+                [$user, $token] = AuthService::loginWithToken($credentials, $data['device_name']);
+
+                return response()->json([
+                    'message' => 'Inicio de sesión exitoso',
+                    'user' => $user,
+                    'token' => $token,
+                ]);
+            }
+
             $user = AuthService::login($credentials);
 
             $request->session()->regenerate();

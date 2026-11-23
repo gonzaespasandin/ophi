@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\GooglePlay\GooglePlayClient;
+use App\Services\GooglePlay\HttpGooglePlayClient;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
@@ -15,7 +17,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(GooglePlayClient::class, fn () => new HttpGooglePlayClient(
+            config('services.google_play.package_name'),
+            config('services.google_play.service_account'),
+        ));
     }
 
     /**

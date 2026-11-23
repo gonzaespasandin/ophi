@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+
+    // Suscripción premium de la app Android (Play Console + cuenta de servicio de Google Cloud).
+    'google_play' => [
+        'package_name' => env('GOOGLE_PLAY_PACKAGE', 'com.ophi.app'),
+        'premium_product_id' => env('GOOGLE_PLAY_PREMIUM_PRODUCT', 'ophi_premium'),
+        'service_account' => env('GOOGLE_PLAY_SERVICE_ACCOUNT'),
+    ],
+
 ];

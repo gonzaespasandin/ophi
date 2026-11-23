@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ScannerController;
 use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\GooglePlaySubscriptionController;
 use App\Http\Controllers\Api\Admin\AdminCatalogController;
 use App\Http\Controllers\Web\CategoryController;
 use App\Http\Middleware\EnsureIsAdmin;
@@ -107,6 +108,8 @@ Route::middleware(['auth:sanctum'])
         Route::get('/subscription', [SubscriptionController::class, 'getSubscription']);
         Route::get('/givePremium', [SubscriptionController::class, 'givePremium']);
         Route::get('/giveFree', [SubscriptionController::class, 'giveFree']);
+        // App Android: la compra de Google Play se verifica con Google antes de activar premium.
+        Route::post('/subscription/google-play', [GooglePlaySubscriptionController::class, 'store'])->middleware('throttle:10,1');
 
     });
 

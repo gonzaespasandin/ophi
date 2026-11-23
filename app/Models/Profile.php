@@ -19,6 +19,18 @@ class Profile extends Model
         'is_main',
     ];
 
+    protected $appends = ['avatar_url'];
+
+    /** La foto se pide a la API con el token; `v` cambia con cada foto nueva. */
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (! $this->avatar || ! str_starts_with($this->avatar, 'avatars/')) {
+            return null;
+        }
+
+        return url("/api/profiles/{$this->id}/avatar").'?v='.substr(md5($this->avatar), 0, 10);
+    }
+
     protected function casts(): array
     {
         return [

@@ -41,6 +41,17 @@ class ProductIngredientSyncService
     }
 
     /**
+     * Los nombres con los que se guardarían los ingredientes, sin crear nada.
+     *
+     * @param array<int, array<string, mixed>|string> $items
+     * @return array<int, array{name: string, is_trace: bool}>
+     */
+    public function normalizedItems(array $items): array
+    {
+        return $this->normalizeItems($items);
+    }
+
+    /**
      * @param array<int, array<string, mixed>|string> $items
      * @return array<int, array{name: string, is_trace: bool}>
      */

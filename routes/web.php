@@ -8,6 +8,8 @@ use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\IngredientController;
 use App\Http\Controllers\Web\PremiumController;
 use App\Http\Controllers\Web\ProductController;
+use App\Http\Controllers\Web\ReportController;
+use App\Http\Controllers\Web\SubmissionController;
 use App\Http\Controllers\Web\UserController;
 use App\Http\Middleware\EnsureIsAdmin;
 use Illuminate\Support\Facades\Route;
@@ -99,6 +101,22 @@ Route::prefix('/')
 
 
 
+
+        /** CARGAS DE USUARIOS Y REPORTES (apps) */
+        Route::get('/submissions', [SubmissionController::class, 'index'])
+            ->name('admin.submissions');
+        Route::get('/submissions/{id}', [SubmissionController::class, 'show'])
+            ->whereNumber('id')->name('admin.submissions.show');
+        Route::get('/submissions/{id}/photo/{kind}', [SubmissionController::class, 'photo'])
+            ->whereNumber('id')->whereIn('kind', ['ingredientes', 'frente'])->name('admin.submissions.photo');
+        Route::post('/submissions/{id}/approve', [SubmissionController::class, 'approve'])
+            ->whereNumber('id')->name('admin.submissions.approve');
+        Route::post('/submissions/{id}/reject', [SubmissionController::class, 'reject'])
+            ->whereNumber('id')->name('admin.submissions.reject');
+        Route::get('/reports', [ReportController::class, 'index'])
+            ->name('admin.reports');
+        Route::post('/reports/{id}/resolve', [ReportController::class, 'resolve'])
+            ->whereNumber('id')->name('admin.reports.resolve');
 
         /** USERS */
         Route::get('/users', [UserController::class, 'index'])

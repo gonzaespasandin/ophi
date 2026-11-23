@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Profile;
 use App\Models\User;
+use App\Services\CompatibilityService;
 use App\Services\IngredientService;
 use App\Services\ProductService;
 use Illuminate\Database\Eloquent\Builder;
@@ -158,63 +159,10 @@ class ProductController extends Controller
             ->with('ingredients')
             ->get();
 
-        $productIngredientIds = $product->ingredients
-            ->flatMap(function ($ingredient) {
-                return collect([$ingredient->id])
-                    ->merge($ingredient->parents->pluck('id'))
-                    ->merge($ingredient->parent_ids ?? []);
-            })
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->toArray();
-
-        $compatibility = [];
-
-        foreach ($profiles as $profile) {
-            $profileIngredientIds = $profile->ingredients->pluck('id')->toArray();
-            $avoidIds = IngredientService::getParentIngredients($profileIngredientIds)
-                ->merge(IngredientService::getChildrenIngredients($profileIngredientIds))
-                ->pluck('id')
-                ->merge($profileIngredientIds)
-                ->unique()
-                ->values()
-                ->toArray();
-
-            $matchingIngredients = $product->ingredients
-                ->filter(function ($ingredient) use ($avoidIds) {
-                    $relatedIds = collect([$ingredient->id])
-                        ->merge($ingredient->parents->pluck('id'))
-                        ->merge($ingredient->parent_ids ?? [])
-                        ->map(fn ($id) => (int) $id)
-                        ->unique();
-
-                    return $relatedIds->intersect($avoidIds)->isNotEmpty();
-                });
-
-            $matches = $matchingIngredients
-                ->filter(fn ($ingredient) => ! (bool) ($ingredient->pivot?->is_trace ?? false))
-                ->pluck('name')
-                ->values()
-                ->toArray();
-
-            $traceMatches = $matchingIngredients
-                ->filter(fn ($ingredient) => (bool) ($ingredient->pivot?->is_trace ?? false))
-                ->pluck('name')
-                ->values()
-                ->toArray();
-
-            $isSafe = $matches === [] && $traceMatches === [];
-
-            $compatibility[$profile->id] = [
-                'result' => $matches !== [] ? 'No apto' : ($traceMatches !== [] ? 'Advertencia' : 'Apto'),
-                'status' => $matches !== [] ? 'unsafe' : ($traceMatches !== [] ? 'warning' : 'safe'),
-                'is_safe' => $isSafe,
-                'matches' => $matches,
-                'trace_matches' => $traceMatches,
-            ];
-        }
-
-        return $compatibility;
+        return app(CompatibilityService::class)->forProfiles(
+            $profiles,
+            $product->ingredients,
+            fn ($ingredient) => (bool) ($ingredient->pivot?->is_trace ?? false),
+        );
     }
 }

@@ -26,28 +26,33 @@ class ProfileService
             })
             ->get(['id', 'name', 'avatar', 'avatar_color', 'user_id', 'owner_id', 'is_main', 'created_at', 'updated_at']);
 
-        return $profiles->map(function (Profile $profile) {
-            $ingredientIds = $profile->ingredients
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->toArray();
+        return $profiles->map(fn (Profile $profile) => $this->payload($profile))->values();
+    }
 
-            return [
-                'id' => $profile->id,
-                'name' => $profile->name,
-                'avatar' => $profile->avatar,
-                'avatar_color' => $profile->avatar_color,
-                'user_id' => $profile->owner_id ?? $profile->user_id,
-                'owner_id' => $profile->owner_id ?? $profile->user_id,
-                'is_main' => (bool) $profile->is_main,
-                'created_at' => $profile->created_at,
-                'updated_at' => $profile->updated_at,
-                'ingredients' => $profile->ingredients->values(),
-                'ingredient_ids' => $ingredientIds,
-            ];
-        })->values();
+    /** Lo que ven las apps de un perfil: datos, foto y restricciones. */
+    public function payload(Profile $profile): array
+    {
+        $ingredientIds = $profile->ingredients
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->toArray();
+
+        return [
+            'id' => $profile->id,
+            'name' => $profile->name,
+            'avatar' => $profile->avatar,
+            'avatar_url' => $profile->avatar_url,
+            'avatar_color' => $profile->avatar_color,
+            'user_id' => $profile->owner_id ?? $profile->user_id,
+            'owner_id' => $profile->owner_id ?? $profile->user_id,
+            'is_main' => (bool) $profile->is_main,
+            'created_at' => $profile->created_at,
+            'updated_at' => $profile->updated_at,
+            'ingredients' => $profile->ingredients->values(),
+            'ingredient_ids' => $ingredientIds,
+        ];
     }
 
     public function store(array $data): Profile
@@ -111,6 +116,8 @@ class ProfileService
             $profile->ingredients()->detach();
             $profile->delete();
         });
+
+        app(ProfileAvatarService::class)->deleteFile($profile->avatar);
     }
 
     private function findOwned(int $id): Profile

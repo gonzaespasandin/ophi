@@ -9,6 +9,9 @@ use App\Http\Controllers\Api\HistoryController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\NewsletterSubscriberController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ProductReportController;
+use App\Http\Controllers\Api\ProductSubmissionController;
+use App\Http\Controllers\Api\ProfileAvatarController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ScannerController;
 use App\Http\Controllers\Api\SubscriptionController;
@@ -40,6 +43,11 @@ Route::get('/user-profiles', [ProfileController::class, 'get_auth_user_profiles'
 Route::post('/profiles', [ProfileController::class, 'store'])->middleware('auth:sanctum');
 Route::put('/profiles/{id}', [ProfileController::class, 'update'])->middleware('auth:sanctum');
 Route::delete('/profiles/{id}', [ProfileController::class, 'destroy'])->middleware('auth:sanctum');
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/profiles/{id}/avatar', [ProfileAvatarController::class, 'show'])->whereNumber('id');
+    Route::post('/profiles/{id}/avatar', [ProfileAvatarController::class, 'store'])->whereNumber('id')->middleware('throttle:20,1');
+    Route::delete('/profiles/{id}/avatar', [ProfileAvatarController::class, 'destroy'])->whereNumber('id');
+});
 
 
 
@@ -77,6 +85,8 @@ Route::middleware(['auth:sanctum'])
         Route::get('/products/matchedname/{name}', [ProductController::class, 'find_match_by_name']);
         Route::post('/products/recomended', [ProductController::class, 'getRecomendedProducts']);
         Route::get('/products/safe', [ProductController::class, 'getSafeProducts']);
+        Route::post('/products/{id}/reports', [ProductReportController::class, 'store'])->whereNumber('id')->middleware('throttle:10,1');
+        Route::post('/product-submissions', [ProductSubmissionController::class, 'store'])->middleware('throttle:10,60');
     });
 
 

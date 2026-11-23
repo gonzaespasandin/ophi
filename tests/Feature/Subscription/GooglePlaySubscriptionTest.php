@@ -60,6 +60,7 @@ class GooglePlaySubscriptionTest extends TestCase
             expiresAt: CarbonImmutable::parse('2026-12-22T10:00:00Z'),
             obfuscatedAccountId: $overrides['account'] ?? GooglePlayPurchaseService::accountIdFor($user),
             acknowledged: $overrides['acknowledged'] ?? false,
+            offerId: $overrides['offerId'] ?? null,
         );
     }
 
@@ -82,6 +83,31 @@ class GooglePlaySubscriptionTest extends TestCase
         $this->assertTrue((bool) $subscription->auto_renovate);
         $this->assertSame(['ophi_premium:token-1'], $this->google->acknowledged);
         $this->assertSame('google_play', Payment::first()->method);
+    }
+
+    public function test_la_prueba_gratis_activa_premium_sin_registrar_un_cobro(): void
+    {
+        $user = $this->user();
+        Sanctum::actingAs($user);
+        $this->google->subscriptions['token-1'] = $this->active($user, ['offerId' => 'prueba-gratis']);
+
+        $this->confirm()->assertOk()->assertJsonPath('subscription.plan_id', 2);
+
+        $payment = Payment::first();
+        $this->assertSame('trial', $payment->type);
+        $this->assertEquals(0, $payment->amount);
+        $this->assertSame('prueba-gratis', $payment->metadata['offer_id']);
+    }
+
+    public function test_lee_la_oferta_de_la_respuesta_de_google(): void
+    {
+        $subscription = GooglePlaySubscription::fromApi([
+            'subscriptionState' => 'SUBSCRIPTION_STATE_ACTIVE',
+            'lineItems' => [['productId' => 'ophi_premium', 'expiryTime' => '2026-12-01T00:00:00Z', 'offerDetails' => ['basePlanId' => 'mensual', 'offerId' => 'otra', 'offerTags' => ['trial']]]],
+        ]);
+
+        $this->assertSame('otra', $subscription->offerId);
+        $this->assertTrue($subscription->isTrial('prueba-gratis'));
     }
 
     public function test_confirmar_dos_veces_la_misma_compra_no_duplica_el_pago(): void

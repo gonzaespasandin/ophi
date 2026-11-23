@@ -57,6 +57,11 @@ class ProfileService
             'updated_at' => $profile->updated_at,
             'ingredients' => $profile->ingredients->values(),
             'ingredient_ids' => $ingredientIds,
+            // Las restricciones que toleran trazas ("puede contener"): id => 1.
+            'ingredient_care' => (object) $profile->ingredients
+                ->filter(fn ($ingredient) => (int) ($ingredient->pivot?->care ?? 0) > 0)
+                ->mapWithKeys(fn ($ingredient) => [(int) $ingredient->id => (int) $ingredient->pivot->care])
+                ->all(),
         ];
     }
 
@@ -93,7 +98,7 @@ class ProfileService
         if (! $isOwner) {
             // Quien recibió el perfil compartido solo edita las restricciones.
             abort_unless(app(ProfileSharingService::class)->canEdit(Auth::user(), $profile), 404);
-            $data = array_intersect_key($data, ['ingredients' => true]);
+            $data = array_intersect_key($data, ['ingredients' => true, 'care' => true]);
         }
 
         return DB::transaction(function () use ($profile, $data) {
@@ -108,7 +113,15 @@ class ProfileService
             $profile->save();
 
             if (array_key_exists('ingredients', $data)) {
-                $profile->ingredients()->sync($data['ingredients'] ?? []);
+                // care: 0 = estricto (tampoco "puede contener"), 1 = tolera trazas.
+                $care = $data['care'] ?? [];
+                $profile->ingredients()->sync(collect($data['ingredients'] ?? [])
+                    ->mapWithKeys(fn ($id) => [(int) $id => ['care' => (int) ($care[$id] ?? 0)]])
+                    ->all());
+            } elseif (array_key_exists('care', $data)) {
+                foreach ($data['care'] as $id => $level) {
+                    $profile->ingredients()->updateExistingPivot((int) $id, ['care' => (int) $level]);
+                }
             }
 
             return $profile->load('ingredients');

@@ -23,6 +23,18 @@ class CompatibilityService
 
         foreach ($profiles as $profile) {
             $profileIngredientIds = $profile->ingredients->pluck('id')->toArray();
+            // Las restricciones que toleran trazas no cuentan un "puede contener".
+            $strictIds = $profile->ingredients
+                ->filter(fn ($ingredient) => (int) ($ingredient->pivot?->care ?? 0) === 0)
+                ->pluck('id')
+                ->toArray();
+            $strictAvoidIds = IngredientService::getParentIngredients($strictIds)
+                ->merge(IngredientService::getChildrenIngredients($strictIds))
+                ->pluck('id')
+                ->merge($strictIds)
+                ->unique()
+                ->values()
+                ->toArray();
             $avoidIds = IngredientService::getParentIngredients($profileIngredientIds)
                 ->merge(IngredientService::getChildrenIngredients($profileIngredientIds))
                 ->pluck('id')
@@ -50,6 +62,12 @@ class CompatibilityService
 
             $traceMatches = $matchingIngredients
                 ->filter(fn ($ingredient) => $isTrace($ingredient))
+                ->filter(fn ($ingredient) => collect([$ingredient->id])
+                    ->merge($ingredient->parents->pluck('id'))
+                    ->merge($ingredient->parent_ids ?? [])
+                    ->map(fn ($id) => (int) $id)
+                    ->intersect($strictAvoidIds)
+                    ->isNotEmpty())
                 ->pluck('name')
                 ->values()
                 ->toArray();

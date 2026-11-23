@@ -64,9 +64,12 @@ class ProfileController extends Controller
             'avatar_color' => 'sometimes|nullable|string|regex:/^#[0-9A-Fa-f]{6}$/',
             'ingredients' => 'sometimes|nullable|array',
             'ingredients.*' => 'integer|exists:ingredients,id',
+            'care' => 'sometimes|array',
+            'care.*' => 'integer|in:0,1',
         ], [
             'name.required' => 'El nombre es obligatorio',
             'avatar_color.regex' => 'El color no tiene un formato válido',
+            'care.*.in' => 'La sensibilidad no es válida',
             'ingredients.array' => 'Los ingredientes deben ser una lista',
             'ingredients.*.integer' => 'Los ingredientes deben ser identificadores válidos',
             'ingredients.*.exists' => 'Alguno de los ingredientes elegidos no existe',

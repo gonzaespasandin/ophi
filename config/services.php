@@ -40,6 +40,8 @@ return [
     'google_play' => [
         'package_name' => env('GOOGLE_PLAY_PACKAGE', 'com.ophi.app'),
         'premium_product_id' => env('GOOGLE_PLAY_PREMIUM_PRODUCT', 'ophi_premium'),
+        // Id de la oferta de prueba gratis en Play Console (también vale la etiqueta "trial").
+        'trial_offer_id' => env('GOOGLE_PLAY_TRIAL_OFFER', 'prueba-gratis'),
         'service_account' => env('GOOGLE_PLAY_SERVICE_ACCOUNT'),
     ],
 

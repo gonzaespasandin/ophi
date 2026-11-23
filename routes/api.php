@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\HistoryController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\NewsletterSubscriberController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OfflineCatalogController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductReportController;
 use App\Http\Controllers\Api\ProductSubmissionController;
@@ -103,6 +104,7 @@ Route::middleware(['auth:sanctum'])
 Route::middleware(['auth:sanctum'])
     ->group(function () {
         Route::get('/anmat/gluten-free', [AnmatController::class, 'glutenFree'])->middleware('throttle:60,1');
+        Route::get('/offline/catalog', [OfflineCatalogController::class, 'show'])->middleware('throttle:10,60');
         Route::get('/favorites', [FavoriteController::class, 'index']);
         Route::post('/favorites/{productId}', [FavoriteController::class, 'store'])->whereNumber('productId');
         Route::delete('/favorites/{productId}', [FavoriteController::class, 'destroy'])->whereNumber('productId');

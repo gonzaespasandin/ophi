@@ -66,7 +66,9 @@ class GooglePlayPurchaseService
                 'product_id' => $productId,
                 'purchase_token' => $purchaseToken,
                 'expires_at' => $subscription->expiresAt->toIso8601String(),
+                'offer_id' => $subscription->offerId,
             ];
+            $trial = $subscription->isTrial(config('services.google_play.trial_offer_id'));
 
             // La misma compra confirmada dos veces (reintento de la app) no suma pagos.
             if ($payment) {
@@ -74,8 +76,9 @@ class GooglePlayPurchaseService
             } else {
                 $payment = Payment::create([
                     'user_id' => $user->id,
-                    'amount' => $plan->price_per_month,
-                    'type' => 'transaction',
+                    // La prueba gratis no cobra: el primer cobro llega como renovación.
+                    'amount' => $trial ? 0 : $plan->price_per_month,
+                    'type' => $trial ? 'trial' : 'transaction',
                     'method' => 'google_play',
                     'metadata' => $metadata,
                 ]);

@@ -13,7 +13,16 @@ final class GooglePlaySubscription
         public readonly ?CarbonImmutable $expiresAt,
         public readonly ?string $obfuscatedAccountId,
         public readonly bool $acknowledged,
+        public readonly ?string $offerId = null,
+        /** @var array<int, string> */
+        public readonly array $offerTags = [],
     ) {}
+
+    /** Se compró con la oferta de prueba gratis (por su id o la etiqueta "trial"). */
+    public function isTrial(?string $trialOfferId): bool
+    {
+        return ($trialOfferId !== null && $this->offerId === $trialOfferId) || in_array('trial', $this->offerTags, true);
+    }
 
     /** Activa o en período de gracia: el usuario tiene derecho a premium. */
     public function grantsAccess(): bool
@@ -34,6 +43,8 @@ final class GooglePlaySubscription
             expiresAt: isset($line['expiryTime']) ? CarbonImmutable::parse($line['expiryTime']) : null,
             obfuscatedAccountId: $data['externalAccountIdentifiers']['obfuscatedExternalAccountId'] ?? null,
             acknowledged: ($data['acknowledgementState'] ?? '') === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+            offerId: $line['offerDetails']['offerId'] ?? null,
+            offerTags: array_values($line['offerDetails']['offerTags'] ?? []),
         );
     }
 }

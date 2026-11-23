@@ -99,7 +99,8 @@ class AnmatImporter
                 ['kind' => 'anmat_recall', 'product_id' => $product->id, 'anmat_recall_id' => $recall->id],
                 [
                     'title' => "ANMAT retiró {$product->name}",
-                    'body' => trim(($recall->reason ? "Motivo: {$recall->reason}. " : '').($recall->lots ? "Lotes: {$recall->lots}." : '')),
+                    // Los lotes pueden ser largos: se ven completos en la ficha del producto.
+                    'body' => $recall->reason ? 'Motivo: '.mb_strtolower($recall->reason).'.' : 'Revisá los lotes afectados en la ficha del producto.',
                     'date' => now(),
                 ],
             );

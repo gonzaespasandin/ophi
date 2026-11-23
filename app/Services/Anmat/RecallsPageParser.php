@@ -63,16 +63,28 @@ class RecallsPageParser
     /** @return array<int, string> */
     private function values(DOMXPath $xpath, DOMElement $cell): array
     {
-        $values = [];
-        foreach ($xpath->query('.//td[not(.//td)]|.//span|.//a', $cell) as $node) {
-            $text = trim(preg_replace('/\s+/u', ' ', $node->textContent) ?? '');
-            if ($text !== '') {
-                $values[] = $text;
+        // Una celda con varios valores trae una tabla adentro (una fila por valor);
+        // si no, puede traer un enlace o un span. Se usa el nivel más específico
+        // para no contar dos veces el mismo texto.
+        foreach (['.//td[not(.//td)]', './/span', './/a'] as $query) {
+            $values = [];
+            foreach ($xpath->query($query, $cell) as $node) {
+                $text = $this->text($node->textContent);
+                if ($text !== '') {
+                    $values[] = $text;
+                }
+            }
+            if ($values !== []) {
+                return array_values(array_unique($values));
             }
         }
-        $values = array_values(array_unique($values));
 
-        return $values !== [] ? $values : [trim(preg_replace('/\s+/u', ' ', $cell->textContent) ?? '')];
+        return [$this->text($cell->textContent)];
+    }
+
+    private function text(string $value): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $value) ?? '');
     }
 
     /** @return array<int, string> */

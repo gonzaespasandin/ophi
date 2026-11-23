@@ -10,6 +10,7 @@ use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use App\Notifications\ResetPasswordNotification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -66,6 +67,25 @@ class User extends Authenticatable implements CanResetPasswordContract
     public function profiles(): HasMany
     {
         return $this->hasMany(Profile::class, 'owner_id');
+    }
+
+    /**
+     * Los perfiles que esta cuenta ve al escanear: los suyos y los que otra
+     * cuenta le compartió.
+     */
+    public function visibleProfiles(): Builder
+    {
+        return Profile::query()->where(function (Builder $query) {
+            $query->where('owner_id', $this->id)
+                ->orWhere('user_id', $this->id)
+                ->orWhereHas('sharedUsers', fn (Builder $shared) => $shared->where('users.id', $this->id));
+        });
+    }
+
+    /** Avisos de la app (tabla notifications propia; no las de Laravel de Notifiable). */
+    public function appNotifications(): BelongsToMany
+    {
+        return $this->belongsToMany(Notification::class, 'user_notification')->withPivot(['is_read', 'is_archived']);
     }
 
     public function sharedProfiles(): BelongsToMany

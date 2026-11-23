@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Product;
+use App\Services\Anmat\AnmatProductInfo;
 
 class ScannerService
 {
@@ -11,8 +12,10 @@ class ScannerService
      */
     public function process_code(string $barcode)
     {
-        return Product::with(['ingredients.parents', 'brand', 'category', 'categories'])
+        $product = Product::with(['ingredients.parents', 'brand', 'category', 'categories'])
             ->where('barcode', $barcode)
             ->first();
+
+        return app(AnmatProductInfo::class)->annotate($product);
     }
 }

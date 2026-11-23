@@ -14,7 +14,7 @@ class UserService {
             return [];
         }
 
-        $ingredientIds = auth()->user()->profiles()
+        $ingredientIds = auth()->user()->visibleProfiles()
             ->with('ingredients')
             ->get()
             ->pluck('ingredients')
@@ -56,7 +56,7 @@ class UserService {
             return collect();
         }
 
-        return auth()->user()->profiles()
+        return auth()->user()->visibleProfiles()
             ->with('ingredients')
             ->get()
             ->mapWithKeys(fn ($profile) => [

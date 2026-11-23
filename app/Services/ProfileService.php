@@ -17,14 +17,15 @@ class ProfileService
             return collect();
         }
 
-        $profiles = Profile::with(['ingredients' => function ($query) {
-            $query->select('ingredients.id', 'ingredients.name', 'ingredients.icon', 'ingredients.is_group', 'ingredients.aliases');
-        }])
-            ->where(function ($query) {
-                $query->where('owner_id', Auth::id())
-                    ->orWhere('user_id', Auth::id());
-            })
-            ->get(['id', 'name', 'avatar', 'avatar_color', 'user_id', 'owner_id', 'is_main', 'created_at', 'updated_at']);
+        // Los propios primero (el principal arriba) y después los compartidos por otras cuentas.
+        $profiles = Auth::user()->visibleProfiles()
+            ->with(['ingredients' => function ($query) {
+                $query->select('ingredients.id', 'ingredients.name', 'ingredients.icon', 'ingredients.is_group', 'ingredients.aliases');
+            }, 'owner:id,name'])
+            ->withCount('sharedUsers')
+            ->get(['id', 'name', 'avatar', 'avatar_color', 'user_id', 'owner_id', 'is_main', 'share_token', 'created_at', 'updated_at'])
+            ->sortBy(fn (Profile $profile) => [(int) $profile->owner_id !== (int) Auth::id(), ! $profile->is_main, $profile->id])
+            ->values();
 
         return $profiles->map(fn (Profile $profile) => $this->payload($profile))->values();
     }
@@ -48,6 +49,10 @@ class ProfileService
             'user_id' => $profile->owner_id ?? $profile->user_id,
             'owner_id' => $profile->owner_id ?? $profile->user_id,
             'is_main' => (bool) $profile->is_main,
+            // Compartir: si es de otra cuenta, quién es el dueño; si es propio, con cuántos está compartido.
+            'shared' => Auth::check() && (int) ($profile->owner_id ?? $profile->user_id) !== (int) Auth::id(),
+            'owner_name' => Auth::check() && (int) ($profile->owner_id ?? $profile->user_id) !== (int) Auth::id() ? $profile->owner?->name : null,
+            'shared_with_count' => (int) ($profile->shared_users_count ?? $profile->sharedUsers()->count()),
             'created_at' => $profile->created_at,
             'updated_at' => $profile->updated_at,
             'ingredients' => $profile->ingredients->values(),
@@ -83,7 +88,13 @@ class ProfileService
 
     public function update(int $id, array $data): Profile
     {
-        $profile = $this->findOwned($id);
+        $profile = Profile::with('ingredients')->findOrFail($id);
+        $isOwner = (int) $profile->owner_id === (int) Auth::id();
+        if (! $isOwner) {
+            // Quien recibió el perfil compartido solo edita las restricciones.
+            abort_unless(app(ProfileSharingService::class)->canEdit(Auth::user(), $profile), 404);
+            $data = array_intersect_key($data, ['ingredients' => true]);
+        }
 
         return DB::transaction(function () use ($profile, $data) {
             if (array_key_exists('name', $data)) {

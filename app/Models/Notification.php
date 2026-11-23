@@ -9,6 +9,9 @@ class Notification extends Model
     public $timestamps = false;
 
     protected $fillable = [
+        'kind',
+        'product_id',
+        'anmat_recall_id',
         'title',
         'body',
         'date',
@@ -19,6 +22,16 @@ class Notification extends Model
         return [
             'date' => 'datetime',
         ];
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function recall()
+    {
+        return $this->belongsTo(AnmatRecall::class, 'anmat_recall_id');
     }
 
     public function users()

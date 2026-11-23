@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\AnmatController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BrandController as ApiBrandController;
 use App\Http\Controllers\Api\CatalogController;
@@ -8,11 +9,13 @@ use App\Http\Controllers\Api\CategoryController as ApiCategoryController;
 use App\Http\Controllers\Api\HistoryController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\NewsletterSubscriberController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductReportController;
 use App\Http\Controllers\Api\ProductSubmissionController;
 use App\Http\Controllers\Api\ProfileAvatarController;
 use App\Http\Controllers\Api\ProfileController;
+use App\Http\Controllers\Api\ProfileSharingController;
 use App\Http\Controllers\Api\ScannerController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\GooglePlaySubscriptionController;
@@ -47,6 +50,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/profiles/{id}/avatar', [ProfileAvatarController::class, 'show'])->whereNumber('id');
     Route::post('/profiles/{id}/avatar', [ProfileAvatarController::class, 'store'])->whereNumber('id')->middleware('throttle:20,1');
     Route::delete('/profiles/{id}/avatar', [ProfileAvatarController::class, 'destroy'])->whereNumber('id');
+    Route::get('/profiles/{id}/share', [ProfileSharingController::class, 'show'])->whereNumber('id');
+    Route::post('/profiles/{id}/share', [ProfileSharingController::class, 'invite'])->whereNumber('id')->middleware('throttle:20,1');
+    Route::delete('/profiles/{id}/share', [ProfileSharingController::class, 'revoke'])->whereNumber('id');
+    Route::delete('/profiles/{id}/members/{userId}', [ProfileSharingController::class, 'removeMember'])->whereNumber(['id', 'userId']);
+    Route::delete('/profiles/{id}/membership', [ProfileSharingController::class, 'leave'])->whereNumber('id');
+    Route::post('/profiles/join', [ProfileSharingController::class, 'join'])->middleware('throttle:10,1');
 });
 
 
@@ -87,6 +96,14 @@ Route::middleware(['auth:sanctum'])
         Route::get('/products/safe', [ProductController::class, 'getSafeProducts']);
         Route::post('/products/{id}/reports', [ProductReportController::class, 'store'])->whereNumber('id')->middleware('throttle:10,1');
         Route::post('/product-submissions', [ProductSubmissionController::class, 'store'])->middleware('throttle:10,60');
+    });
+
+/** ANMAT Y AVISOS (apps) */
+Route::middleware(['auth:sanctum'])
+    ->group(function () {
+        Route::get('/anmat/gluten-free', [AnmatController::class, 'glutenFree'])->middleware('throttle:60,1');
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/{id}/dismiss', [NotificationController::class, 'dismiss'])->whereNumber('id');
     });
 
 

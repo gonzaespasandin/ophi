@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Product;
-use App\Services\Anmat\AnmatProductInfo;
 
 class ScannerService
 {
@@ -16,6 +15,6 @@ class ScannerService
             ->where('barcode', $barcode)
             ->first();
 
-        return app(AnmatProductInfo::class)->annotate($product);
+        return app(ProductExtras::class)->annotate($product);
     }
 }

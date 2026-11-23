@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Product;
-use App\Services\Anmat\AnmatProductInfo;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
@@ -163,7 +162,7 @@ class ProductService
             })
         ->get();
 
-        app(AnmatProductInfo::class)->annotate($product->first());
+        app(ProductExtras::class)->annotate($product->first());
 
         $safeProducts = ProductService::getSafeProducts(
             category_id: $product[0]->category_id,

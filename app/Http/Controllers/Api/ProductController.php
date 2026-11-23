@@ -7,8 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Profile;
 use App\Models\User;
-use App\Services\Anmat\AnmatProductInfo;
 use App\Services\CompatibilityService;
+use App\Services\ProductExtras;
 use App\Services\IngredientService;
 use App\Services\ProductService;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,7 +29,7 @@ class ProductController extends Controller
             ->findOrFail($id);
 
         $product->setAttribute('compatibility', $this->compatibilityForAuthUser($product));
-        app(AnmatProductInfo::class)->annotate($product);
+        app(ProductExtras::class)->annotate($product);
 
         return response()->json($product);
     }
@@ -45,7 +45,7 @@ class ProductController extends Controller
         }
 
         $product->setAttribute('compatibility', $this->compatibilityForAuthUser($product));
-        app(AnmatProductInfo::class)->annotate($product);
+        app(ProductExtras::class)->annotate($product);
 
         return response()->json($product);
     }

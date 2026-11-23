@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Classifier\IngredientClassifier;
 use App\Http\Controllers\Controller;
+use App\Services\FavoriteService;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Ingredient;
@@ -104,6 +105,7 @@ class ProductController extends Controller
 
         $ids = $this->getIngredientIdsFromNames($request->get('ingredients'));
         $product->ingredients()->sync($ids['total']);
+        app(FavoriteService::class)->ingredientsChanged($product);
 
         Session::flash('feedback.message', 'Producto actualizado correctamente');
         Session::flash('feedback.type', 'success');

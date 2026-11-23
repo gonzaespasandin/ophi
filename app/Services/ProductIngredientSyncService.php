@@ -36,6 +36,7 @@ class ProductIngredientSyncService
         }
 
         $product->ingredients()->sync($syncPayload);
+        app(FavoriteService::class)->ingredientsChanged($product);
 
         return array_map('intval', array_keys($syncPayload));
     }

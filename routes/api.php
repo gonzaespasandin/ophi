@@ -23,6 +23,8 @@ use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\GooglePlaySubscriptionController;
 use App\Http\Controllers\Api\Admin\AdminCatalogController;
 use App\Http\Controllers\Web\CategoryController;
+use App\Http\Controllers\Api\MetricEventController;
+use App\Http\Controllers\Api\PlanController;
 use App\Http\Middleware\EnsureIsAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +32,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+/** PLANES (público: las apps muestran los precios de la web cuando no hay tienda) */
+Route::get('/plans', [PlanController::class, 'index']);
 
 /** AUTHENTICATION */
 
@@ -105,6 +110,7 @@ Route::middleware(['auth:sanctum'])
     ->group(function () {
         Route::get('/anmat/gluten-free', [AnmatController::class, 'glutenFree'])->middleware('throttle:60,1');
         Route::get('/offline/catalog', [OfflineCatalogController::class, 'show'])->middleware('throttle:10,60');
+        Route::post('/metrics/events', [MetricEventController::class, 'store'])->middleware('throttle:60,1');
         Route::get('/favorites', [FavoriteController::class, 'index']);
         Route::post('/favorites/{productId}', [FavoriteController::class, 'store'])->whereNumber('productId');
         Route::delete('/favorites/{productId}', [FavoriteController::class, 'destroy'])->whereNumber('productId');

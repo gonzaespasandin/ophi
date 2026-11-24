@@ -42,6 +42,8 @@ return [
         'premium_product_id' => env('GOOGLE_PLAY_PREMIUM_PRODUCT', 'ophi_premium'),
         // Id de la oferta de prueba gratis en Play Console (también vale la etiqueta "trial").
         'trial_offer_id' => env('GOOGLE_PLAY_TRIAL_OFFER', 'prueba-gratis'),
+        // Id del plan base anual en Play Console (el mensual es el otro plan base del mismo producto).
+        'annual_base_plan_id' => env('GOOGLE_PLAY_ANNUAL_BASE_PLAN', 'anual'),
         'service_account' => env('GOOGLE_PLAY_SERVICE_ACCOUNT'),
     ],
 

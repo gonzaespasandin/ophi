@@ -61,6 +61,7 @@
                             <x-nav-link route="admin.users">Usuarios</x-nav-link>
                             <x-nav-link route="admin.submissions">Cargas de usuarios</x-nav-link>
                             <x-nav-link route="admin.reports">Reportes</x-nav-link>
+                            <x-nav-link route="admin.metrics">Métricas</x-nav-link>
                         </div>
                     </nav>
                 </div>

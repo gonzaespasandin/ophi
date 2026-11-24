@@ -16,7 +16,15 @@ final class GooglePlaySubscription
         public readonly ?string $offerId = null,
         /** @var array<int, string> */
         public readonly array $offerTags = [],
+        /** El plan base de Play Console (mensual o anual). */
+        public readonly ?string $basePlanId = null,
     ) {}
+
+    /** Se compró el plan base anual. */
+    public function isAnnual(?string $annualBasePlanId): bool
+    {
+        return $annualBasePlanId !== null && $this->basePlanId === $annualBasePlanId;
+    }
 
     /** Se compró con la oferta de prueba gratis (por su id o la etiqueta "trial"). */
     public function isTrial(?string $trialOfferId): bool
@@ -45,6 +53,7 @@ final class GooglePlaySubscription
             acknowledged: ($data['acknowledgementState'] ?? '') === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
             offerId: $line['offerDetails']['offerId'] ?? null,
             offerTags: array_values($line['offerDetails']['offerTags'] ?? []),
+            basePlanId: $line['offerDetails']['basePlanId'] ?? null,
         );
     }
 }

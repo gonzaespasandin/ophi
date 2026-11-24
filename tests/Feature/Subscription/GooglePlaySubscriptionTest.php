@@ -61,6 +61,7 @@ class GooglePlaySubscriptionTest extends TestCase
             obfuscatedAccountId: $overrides['account'] ?? GooglePlayPurchaseService::accountIdFor($user),
             acknowledged: $overrides['acknowledged'] ?? false,
             offerId: $overrides['offerId'] ?? null,
+            basePlanId: $overrides['basePlanId'] ?? 'mensual',
         );
     }
 
@@ -99,6 +100,18 @@ class GooglePlaySubscriptionTest extends TestCase
         $this->assertSame('prueba-gratis', $payment->metadata['offer_id']);
     }
 
+    public function test_el_plan_anual_registra_el_precio_anual(): void
+    {
+        $user = $this->user();
+        $this->google->subscriptions['token-1'] = $this->active($user, ['basePlanId' => 'anual']);
+
+        $this->actingAs($user)->postJson('/api/subscription/google-play', ['product_id' => 'ophi_premium', 'purchase_token' => 'token-1'])->assertOk();
+
+        $payment = Payment::where('user_id', $user->id)->firstOrFail();
+        $this->assertEquals(59988, $payment->amount);
+        $this->assertSame('anual', $payment->metadata['base_plan_id']);
+    }
+
     public function test_lee_la_oferta_de_la_respuesta_de_google(): void
     {
         $subscription = GooglePlaySubscription::fromApi([
@@ -107,6 +120,7 @@ class GooglePlaySubscriptionTest extends TestCase
         ]);
 
         $this->assertSame('otra', $subscription->offerId);
+        $this->assertSame('mensual', $subscription->basePlanId);
         $this->assertTrue($subscription->isTrial('prueba-gratis'));
     }
 

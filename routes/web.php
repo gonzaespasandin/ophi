@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\IngredientController;
 use App\Http\Controllers\Web\PremiumController;
 use App\Http\Controllers\Web\ProductController;
+use App\Http\Controllers\Web\MetricsController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\SubmissionController;
 use App\Http\Controllers\Web\UserController;
@@ -117,6 +118,10 @@ Route::prefix('/')
             ->name('admin.reports');
         Route::post('/reports/{id}/resolve', [ReportController::class, 'resolve'])
             ->whereNumber('id')->name('admin.reports.resolve');
+
+        /** MÉTRICAS DE PREMIUM (apps) */
+        Route::get('/metrics', [MetricsController::class, 'index'])
+            ->name('admin.metrics');
 
         /** USERS */
         Route::get('/users', [UserController::class, 'index'])

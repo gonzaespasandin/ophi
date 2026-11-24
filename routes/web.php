@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\IngredientController;
 use App\Http\Controllers\Web\PremiumController;
 use App\Http\Controllers\Web\ProductController;
+use App\Http\Controllers\Web\BrandProgramController;
 use App\Http\Controllers\Web\MetricsController;
 use App\Http\Controllers\Web\ReportController;
 use App\Http\Controllers\Web\SubmissionController;
@@ -118,6 +119,14 @@ Route::prefix('/')
             ->name('admin.reports');
         Route::post('/reports/{id}/resolve', [ReportController::class, 'resolve'])
             ->whereNumber('id')->name('admin.reports.resolve');
+
+        /** MARCAS VERIFICADAS (apps) */
+        Route::get('/brand-program', [BrandProgramController::class, 'index'])
+            ->name('admin.brand-program');
+        Route::get('/brand-program/{id}', [BrandProgramController::class, 'show'])
+            ->whereNumber('id')->name('admin.brand-program.show');
+        Route::post('/brand-program/{id}', [BrandProgramController::class, 'update'])
+            ->whereNumber('id')->name('admin.brand-program.update');
 
         /** MÉTRICAS DE PREMIUM (apps) */
         Route::get('/metrics', [MetricsController::class, 'index'])

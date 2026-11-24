@@ -154,8 +154,34 @@ class ProductService
     static public function getSafeProducts(int $brand_id = 0, int $category_id = 0, int $limit = 7, int $avoidProduct = 0): array | \Illuminate\Database\Eloquent\Collection
     {
         $query = self::safeProductsQuery($brand_id, $category_id, $avoidProduct);
+        if (! $query) {
+            return [];
+        }
 
-        return $query ? $query->limit($limit)->get() : [];
+        $products = $query->limit($limit)->get();
+
+        return $category_id !== 0 ? self::withSponsored($products, $category_id, $avoidProduct, $limit) : $products;
+    }
+
+    /**
+     * Como mucho un producto patrocinado, primero. Sale de la misma consulta de
+     * aptos: nunca se le muestra a un perfil para el que no sirve.
+     */
+    static public function withSponsored(\Illuminate\Database\Eloquent\Collection $products, int $category_id, int $avoidProduct, int $limit): \Illuminate\Database\Eloquent\Collection
+    {
+        $sponsored = self::safeProductsQuery(category_id: $category_id, avoidProduct: $avoidProduct)
+            ?->whereHas('brand', fn ($brand) => $brand->sponsoring())
+            ->first();
+        if (! $sponsored) {
+            return $products;
+        }
+        // Solo este lleva la etiqueta: los demás de la misma marca aparecen por su cuenta.
+        $sponsored->setAttribute('sponsored', true);
+
+        return $products->reject(fn ($product) => $product->id === $sponsored->id)
+            ->prepend($sponsored)
+            ->take($limit)
+            ->values();
     }
 
     /**

@@ -43,6 +43,10 @@ class SafeProductsController extends Controller
         $page = max(1, (int) $request->query('page', 1));
         $query = ProductService::safeProductsQuery(category_id: $category->id);
         $products = $query ? $query->skip(($page - 1) * self::PER_PAGE)->take(self::PER_PAGE + 1)->get() : collect();
+        if ($page === 1 && $products->isNotEmpty()) {
+            // El patrocinado va primero en la primera página; si además le toca un lugar más adelante, ahí también aparece.
+            $products = ProductService::withSponsored($products, $category->id, 0, self::PER_PAGE + 1);
+        }
 
         return response()->json([
             'category' => ['id' => $category->id, 'name' => CategoryBrowseService::displayName($category->name)],

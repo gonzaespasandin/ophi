@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\GooglePlaySubscriptionController;
 use App\Http\Controllers\Api\Admin\AdminCatalogController;
 use App\Http\Controllers\Web\CategoryController;
+use App\Http\Controllers\Api\BrandPageController;
 use App\Http\Controllers\Api\MetricEventController;
 use App\Http\Controllers\Api\PlanController;
 use App\Http\Controllers\Api\ReferralController;
@@ -123,6 +124,7 @@ Route::middleware(['auth:sanctum'])
         Route::patch('/shopping-list-items/{id}', [ShoppingListController::class, 'update'])->whereNumber('id');
         Route::delete('/shopping-list-items/{id}', [ShoppingListController::class, 'destroy'])->whereNumber('id');
         Route::get('/referrals', [ReferralController::class, 'show']);
+        Route::get('/brands/{id}/page', [BrandPageController::class, 'show'])->whereNumber('id');
         Route::post('/referrals/redeem', [ReferralController::class, 'redeem'])->middleware('throttle:10,60');
         Route::get('/favorites', [FavoriteController::class, 'index']);
         Route::post('/favorites/{productId}', [FavoriteController::class, 'store'])->whereNumber('productId');

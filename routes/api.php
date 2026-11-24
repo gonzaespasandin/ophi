@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\Admin\AdminCatalogController;
 use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Api\MetricEventController;
 use App\Http\Controllers\Api\PlanController;
+use App\Http\Controllers\Api\SafeProductsController;
 use App\Http\Middleware\EnsureIsAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -111,6 +112,9 @@ Route::middleware(['auth:sanctum'])
         Route::get('/anmat/gluten-free', [AnmatController::class, 'glutenFree'])->middleware('throttle:60,1');
         Route::get('/offline/catalog', [OfflineCatalogController::class, 'show'])->middleware('throttle:10,60');
         Route::post('/metrics/events', [MetricEventController::class, 'store'])->middleware('throttle:60,1');
+        Route::get('/products/{id}/alternatives', [SafeProductsController::class, 'alternatives'])->whereNumber('id');
+        Route::get('/categories/browse', [SafeProductsController::class, 'categories']);
+        Route::get('/categories/{id}/safe-products', [SafeProductsController::class, 'inCategory'])->whereNumber('id');
         Route::get('/favorites', [FavoriteController::class, 'index']);
         Route::post('/favorites/{productId}', [FavoriteController::class, 'store'])->whereNumber('productId');
         Route::delete('/favorites/{productId}', [FavoriteController::class, 'destroy'])->whereNumber('productId');

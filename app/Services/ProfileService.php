@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\CustomTerms;
+
 use App\Exceptions\MainProfileDeletionException;
 use App\Models\Profile;
 use Exception;
@@ -57,6 +59,8 @@ class ProfileService
             'updated_at' => $profile->updated_at,
             'ingredients' => $profile->ingredients->values(),
             'ingredient_ids' => $ingredientIds,
+            // Lo que evita y no está en la lista: se busca por nombre en el envase.
+            'custom_terms' => array_values($profile->custom_terms ?? []),
             // Las restricciones que toleran trazas ("puede contener"): id => 1.
             'ingredient_care' => (object) $profile->ingredients
                 ->filter(fn ($ingredient) => (int) ($ingredient->pivot?->care ?? 0) > 0)
@@ -98,7 +102,7 @@ class ProfileService
         if (! $isOwner) {
             // Quien recibió el perfil compartido solo edita las restricciones.
             abort_unless(app(ProfileSharingService::class)->canEdit(Auth::user(), $profile), 404);
-            $data = array_intersect_key($data, ['ingredients' => true, 'care' => true]);
+            $data = array_intersect_key($data, ['ingredients' => true, 'care' => true, 'custom_terms' => true]);
         }
 
         return DB::transaction(function () use ($profile, $data) {
@@ -108,6 +112,10 @@ class ProfileService
 
             if (array_key_exists('avatar_color', $data)) {
                 $profile->avatar_color = $data['avatar_color'];
+            }
+
+            if (array_key_exists('custom_terms', $data)) {
+                $profile->custom_terms = CustomTerms::clean($data['custom_terms']);
             }
 
             $profile->save();

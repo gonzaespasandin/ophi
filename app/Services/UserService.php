@@ -65,6 +65,33 @@ class UserService {
     }
 
     /**
+     * The ingredients each profile wrote by hand ("sésamo"), keyed by profile id.
+     * They are matched by name against the package.
+     *
+     * @return \Illuminate\Support\Collection<int, array<int, string>>
+     */
+    static public function getCustomTermsByProfile(): \Illuminate\Support\Collection
+    {
+        if(!Auth::check()) {
+            return collect();
+        }
+
+        return auth()->user()->visibleProfiles()
+            ->get(['profiles.id', 'profiles.custom_terms'])
+            ->mapWithKeys(fn ($profile) => [$profile->id => array_values($profile->custom_terms ?? [])]);
+    }
+
+    /**
+     * Every hand-written ingredient of the household, without repeats.
+     *
+     * @return array<int, string>
+     */
+    static public function getCustomTerms(): array
+    {
+        return self::getCustomTermsByProfile()->flatten()->unique()->values()->all();
+    }
+
+    /**
      * Adds the parents and children of the given ingredients: avoiding "Lactosa"
      * also means avoiding "leche entera" underneath it.
      *

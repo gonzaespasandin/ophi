@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\CustomTerms;
+
 use Illuminate\Support\Collection;
 
 /**
@@ -54,7 +56,14 @@ class CompatibilityService
                     return $relatedIds->intersect($avoidIds)->isNotEmpty();
                 });
 
+            // Lo que el perfil escribió a mano se busca por nombre; cuenta también como traza.
+            $terms = $profile->custom_terms ?? [];
+            $byTerm = $terms === [] ? collect() : $ingredients
+                ->filter(fn ($ingredient) => CustomTerms::match((string) $ingredient->name, $terms) !== null);
+
             $matches = $matchingIngredients
+                ->merge($byTerm)
+                ->unique('id')
                 ->filter(fn ($ingredient) => ! $isTrace($ingredient))
                 ->pluck('name')
                 ->values()
@@ -68,6 +77,8 @@ class CompatibilityService
                     ->map(fn ($id) => (int) $id)
                     ->intersect($strictAvoidIds)
                     ->isNotEmpty())
+                ->merge($byTerm->filter(fn ($ingredient) => $isTrace($ingredient)))
+                ->unique('id')
                 ->pluck('name')
                 ->values()
                 ->toArray();

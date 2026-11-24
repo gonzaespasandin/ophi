@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\CustomTerms;
+
 use App\Exceptions\MainProfileDeletionException;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -66,10 +68,14 @@ class ProfileController extends Controller
             'ingredients.*' => 'integer|exists:ingredients,id',
             'care' => 'sometimes|array',
             'care.*' => 'integer|in:0,1',
+            'custom_terms' => 'sometimes|nullable|array|max:'.CustomTerms::MAX,
+            'custom_terms.*' => 'string|max:'.CustomTerms::MAX_LENGTH,
         ], [
             'name.required' => 'El nombre es obligatorio',
             'avatar_color.regex' => 'El color no tiene un formato válido',
             'care.*.in' => 'La sensibilidad no es válida',
+            'custom_terms.max' => 'Podés agregar hasta '.CustomTerms::MAX.' ingredientes propios',
+            'custom_terms.*.max' => 'Cada ingrediente propio puede tener hasta '.CustomTerms::MAX_LENGTH.' letras',
             'ingredients.array' => 'Los ingredientes deben ser una lista',
             'ingredients.*.integer' => 'Los ingredientes deben ser identificadores válidos',
             'ingredients.*.exists' => 'Alguno de los ingredientes elegidos no existe',

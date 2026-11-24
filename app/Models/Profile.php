@@ -17,6 +17,7 @@ class Profile extends Model
         'owner_id',
         'share_token',
         'is_main',
+        'custom_terms',
     ];
 
     protected $appends = ['avatar_url'];
@@ -35,6 +36,7 @@ class Profile extends Model
     {
         return [
             'is_main' => 'boolean',
+            'custom_terms' => 'array',
         ];
     }
 

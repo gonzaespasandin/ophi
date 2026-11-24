@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Product;
+use App\Support\CustomTerms;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
@@ -35,16 +36,19 @@ class ProductService
             return collect();
         }
 
+        $termsByProfile = UserService::getCustomTermsByProfile();
         $avoidedByEveryProfile = self::ingredientsNobodyCanEat($avoidedByProfile);
 
-        return Product::with(['ingredients:id', 'brand'])
+        return Product::with(['ingredients:id,name', 'brand'])
             ->select('id', 'name', 'img', 'img_alt', 'brand_id', 'category_id')
+            // Sin ingredientes cargados no hay con qué decir que es apto.
+            ->whereHas('ingredients')
             ->whereDoesntHave('ingredients', function($query) use ($avoidedByEveryProfile) {
                 $query->whereIn('ingredients.id', $avoidedByEveryProfile);
             })
             ->limit($limit * self::CANDIDATE_MULTIPLIER)
             ->get()
-            ->map(fn (Product $product) => self::withSafeProfiles($product, $avoidedByProfile))
+            ->map(fn (Product $product) => self::withSafeProfiles($product, $avoidedByProfile, $termsByProfile))
             ->filter(fn (Product $product) => count($product->safe_for_profile_ids) > 0)
             ->sortByDesc(fn (Product $product) => count($product->safe_for_profile_ids))
             ->take($limit)
@@ -71,13 +75,20 @@ class ProductService
 
     /**
      * @param  \Illuminate\Support\Collection<int, array<int, int>>  $avoidedByProfile
+     * @param  \Illuminate\Support\Collection<int, array<int, string>>  $termsByProfile
      */
-    static private function withSafeProfiles(Product $product, \Illuminate\Support\Collection $avoidedByProfile): Product
+    static private function withSafeProfiles(Product $product, \Illuminate\Support\Collection $avoidedByProfile, \Illuminate\Support\Collection $termsByProfile): Product
     {
         $ingredientIds = $product->ingredients->pluck('id')->all();
+        $names = $product->ingredients->pluck('name')->all();
 
         $product->safe_for_profile_ids = $avoidedByProfile
             ->filter(fn (array $avoided) => count(array_intersect($ingredientIds, $avoided)) === 0)
+            ->filter(function (array $avoided, int $profileId) use ($names, $termsByProfile) {
+                $terms = $termsByProfile[$profileId] ?? [];
+
+                return $terms === [] || collect($names)->every(fn ($name) => CustomTerms::match((string) $name, $terms) === null);
+            })
             ->keys()
             ->all();
 
@@ -87,17 +98,25 @@ class ProductService
         return $product;
     }
 
-    static public function getSafeProducts(int $brand_id = 0, int $category_id = 0, int $limit = 7, int $avoidProduct = 0): array | \Illuminate\Database\Eloquent\Collection
+    /**
+     * Productos aptos para todo el hogar: ningún ingrediente (ni traza) que
+     * evite algún perfil, ni nada que coincida con lo que escribieron a mano, y
+     * con los ingredientes cargados. Primero los más escaneados.
+     */
+    static public function safeProductsQuery(int $brand_id = 0, int $category_id = 0, int $avoidProduct = 0): ?\Illuminate\Database\Eloquent\Builder
     {
         if(!Auth::check()) {
-            return [];
+            return null;
         }
 
         $avoidIngredients = UserService::getAvoidedIngredients(returnOnlyIds: true);
+        $terms = UserService::getCustomTerms();
 
         $query = Product::with(['ingredients.parents', 'brand', 'category', 'categories'])
             ->select('id', 'name', 'img', 'img_alt', 'brand_id', 'category_id')
-            ->where('id', '!=', $avoidProduct);
+            ->where('id', '!=', $avoidProduct)
+            ->where(fn ($active) => $active->whereNull('active')->orWhere('active', true))
+            ->whereHas('ingredients');
 
         if ($brand_id !== 0) {
             $query->where('brand_id', $brand_id);
@@ -116,7 +135,27 @@ class ProductService
             $q->whereIn('id', $avoidIngredients);
         });
 
-        return $query->limit($limit)->get();
+        if ($terms !== []) {
+            // La base compara sin tildes ni mayúsculas, igual que CustomTerms.
+            $query->whereDoesntHave('ingredients', function ($q) use ($terms) {
+                $q->where(function ($names) use ($terms) {
+                    foreach ($terms as $term) {
+                        $names->orWhere('ingredients.name', 'like', '%'.addcslashes($term, '%_\\').'%');
+                    }
+                });
+            });
+        }
+
+        return $query
+            ->orderByRaw('(select count(*) from scans_history where scans_history.product_id = products.id and scans_history.scanned_at >= ?) desc', [now()->subDays(90)])
+            ->orderBy('id');
+    }
+
+    static public function getSafeProducts(int $brand_id = 0, int $category_id = 0, int $limit = 7, int $avoidProduct = 0): array | \Illuminate\Database\Eloquent\Collection
+    {
+        $query = self::safeProductsQuery($brand_id, $category_id, $avoidProduct);
+
+        return $query ? $query->limit($limit)->get() : [];
     }
 
     /**

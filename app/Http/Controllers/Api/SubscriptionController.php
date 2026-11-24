@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\PremiumGrantService;
+
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\Payment;
@@ -16,7 +18,17 @@ use Illuminate\Support\Facades\Log;
 class SubscriptionController extends Controller
 {
     public function getSubscription() {
-        return Subscription::with(['plan', 'payment'])->where('user_id', Auth::id())->first();
+        $subscription = Subscription::with(['plan', 'payment'])->where('user_id', Auth::id())->first();
+        if (! $subscription) {
+            return null;
+        }
+        // Premium de regalo (por una invitación): vigente y lo que queda por arrancar.
+        $user = Auth::user();
+        $grant = app(PremiumGrantService::class)->active($user, $user->hasPaidPremium());
+        $subscription->setAttribute('grant', $grant ? ['ends_at' => $grant->ends_at?->toIso8601String(), 'reason' => $grant->reason] : null);
+        $subscription->setAttribute('pending_grant_days', app(PremiumGrantService::class)->pendingDays($user));
+
+        return $subscription;
     }
 
     public function givePremium() {

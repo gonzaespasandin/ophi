@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\PremiumGrantService;
+
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -132,6 +134,13 @@ class User extends Authenticatable implements CanResetPasswordContract
     }
 
     public function isPremium(): bool
+    {
+        // Premium pago o, si no, un regalo vigente (por ejemplo, por una invitación).
+        return $this->hasPaidPremium() || app(PremiumGrantService::class)->active($this, false) !== null;
+    }
+
+    /** Premium por suscripción (Google Play o la web), sin contar regalos. */
+    public function hasPaidPremium(): bool
     {
         $subscription = $this->relationLoaded('subscription')
             ? $this->subscription

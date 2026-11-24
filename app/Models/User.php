@@ -150,6 +150,12 @@ class User extends Authenticatable implements CanResetPasswordContract
             return false;
         }
 
+        // Vencida por fecha ya no cuenta, aunque la tarea periódica todavía no la haya pasado a gratis.
+        $end = $subscription->subscription_end_timestamp;
+        if ($end && $end->isPast()) {
+            return false;
+        }
+
         if ((int) $subscription->plan_id === 2) {
             return true;
         }

@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
+use Tests\Fakes\FakeGooglePlayClient;
 use Tests\TestCase;
 
 /**
@@ -211,24 +212,5 @@ class GooglePlaySubscriptionTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer ya29.token'));
         Http::assertSent(fn ($request) => str_contains($request->url(), 'oauth2.googleapis.com/token')
             && count(explode('.', $request['assertion'])) === 3);
-    }
-}
-
-/** Google Play de mentira: responde lo que cada test le carga. */
-class FakeGooglePlayClient implements GooglePlayClient
-{
-    /** @var array<string, GooglePlaySubscription> */
-    public array $subscriptions = [];
-
-    public array $acknowledged = [];
-
-    public function subscription(string $purchaseToken): GooglePlaySubscription
-    {
-        return $this->subscriptions[$purchaseToken] ?? throw new GooglePlayException('Token desconocido');
-    }
-
-    public function acknowledge(string $productId, string $purchaseToken): void
-    {
-        $this->acknowledged[] = $productId.':'.$purchaseToken;
     }
 }

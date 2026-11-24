@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Services\PremiumGrantService;
+use App\Services\SubscriptionExpiryService;
 
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
@@ -22,6 +23,9 @@ class SubscriptionController extends Controller
         if (! $subscription) {
             return null;
         }
+        // Si venció por fecha, se resuelve ahora (renovada en Google Play o vencida) para no mostrar un plan que ya no es.
+        app(SubscriptionExpiryService::class)->reconcileIfLapsed($subscription);
+        $subscription->load(['plan', 'payment']);
         // Premium de regalo (por una invitación): vigente y lo que queda por arrancar.
         $user = Auth::user();
         $grant = app(PremiumGrantService::class)->active($user, $user->hasPaidPremium());

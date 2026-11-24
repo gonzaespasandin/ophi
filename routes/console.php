@@ -11,3 +11,5 @@ Artisan::command('inspire', function () {
 // Datos públicos de ANMAT: el listado ALG cambia poco; los retiros, en el día.
 Schedule::command('anmat:import --gluten-free')->weeklyOn(1, '04:00')->withoutOverlapping();
 Schedule::command('anmat:import --recalls')->everyFourHours()->withoutOverlapping();
+// Premium vence: renovaciones de Google Play (antes de vencer) y vencimientos del resto.
+Schedule::command('subscriptions:sync')->hourly()->withoutOverlapping();

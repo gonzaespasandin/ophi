@@ -49,7 +49,19 @@ class ShoppingListService
         ])->values()->all();
     }
 
-    /** Agrega un producto (si ya está pendiente, devuelve ese) o un texto libre. */
+    /** Si el producto está pendiente en alguna de las listas que ve la cuenta. */
+    public function contains(User $user, int $productId): bool
+    {
+        return ShoppingListItem::whereIn('owner_id', $this->ownersVisibleTo($user))->where('product_id', $productId)->where('checked', false)->exists();
+    }
+
+    /** Lo saca de las listas que ve la cuenta (tocar otra vez "Lista" en la ficha o el escáner). */
+    public function removeProduct(User $user, int $productId): int
+    {
+        return ShoppingListItem::whereIn('owner_id', $this->ownersVisibleTo($user))->where('product_id', $productId)->where('checked', false)->delete();
+    }
+
+    /** Agrega un producto de la base; si ya está pendiente, devuelve ese. */
     public function add(User $user, int $ownerId, ?int $productId, ?string $text): ShoppingListItem
     {
         if ($productId) {

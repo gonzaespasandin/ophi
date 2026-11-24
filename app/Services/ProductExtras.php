@@ -18,6 +18,7 @@ class ProductExtras
         }
         $this->anmat->annotate($product);
         $product->setAttribute('is_favorite', $this->favorites->isFavorite(Auth::user(), $product));
+        $product->setAttribute('in_shopping_list', Auth::check() && app(ShoppingListService::class)->contains(Auth::user(), $product->id));
 
         return $product;
     }

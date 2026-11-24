@@ -26,7 +26,8 @@ class ProfileController extends Controller
     public function store(Request $request): JsonResponse
     {
         $user = User::with(['profiles', 'subscription'])->find(Auth::id());
-        $userProfiles = $user->profiles;
+        // Las personas vinculadas también cuentan: la familia es todo lo que se ve.
+        $userProfiles = $user->visibleProfiles()->get();
 
         if (! $user->isPremium() && count($userProfiles) >= 1) {
             return response()->json(['message' => 'Usuario no premium'], 403);

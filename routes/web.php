@@ -142,3 +142,14 @@ Route::prefix('/')
         Route::post('/users/{id}/editar', [UserController::class, 'update'])
             ->name('admin.users.update');
     });
+
+// Invitación a la familia: la app la abre si está instalada; si no, esta página explica cómo seguir.
+Route::get('/vincular/{code}', function (string $code) {
+    $inviter = app(\App\Services\ReferralService::class)->userFor($code);
+
+    return view('family-invite', [
+        'name' => $inviter?->name,
+        'code' => $inviter ? \App\Services\ReferralService::display($inviter->referral_code) : strtoupper($code),
+        'package' => config('services.google_play.package_name'),
+    ]);
+})->where('code', '[A-Za-z0-9 \-]{6,14}')->middleware('throttle:60,1');

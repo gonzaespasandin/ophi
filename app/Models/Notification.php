@@ -14,6 +14,7 @@ class Notification extends Model
         'anmat_recall_id',
         'title',
         'body',
+        'data',
         'date',
     ];
 
@@ -21,6 +22,7 @@ class Notification extends Model
     {
         return [
             'date' => 'datetime',
+            'data' => 'array',
         ];
     }
 

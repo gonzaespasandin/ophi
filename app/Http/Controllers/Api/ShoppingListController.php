@@ -22,16 +22,10 @@ class ShoppingListController extends Controller
     public function store(Request $request, int $ownerId): JsonResponse
     {
         abort_unless($this->lists->canAccess($request->user(), $ownerId), 404);
-        $data = $request->validate([
-            'product_id' => 'nullable|integer|exists:products,id|required_without:text',
-            'text' => 'nullable|string|min:2|max:80|required_without:product_id',
-        ], [
-            'text.required_without' => 'Escribí qué querés sumar a la lista',
-            'text.min' => 'Escribí al menos 2 letras',
-            'text.max' => 'Hasta 80 letras',
-        ]);
+        // La lista se arma con productos de la base: así cada uno muestra si es apto para la familia.
+        $data = $request->validate(['product_id' => 'required|integer|exists:products,id'], ['product_id.required' => 'Elegí un producto']);
 
-        $item = $this->lists->add($request->user(), $ownerId, $data['product_id'] ?? null, $data['text'] ?? null);
+        $item = $this->lists->add($request->user(), $ownerId, $data['product_id'], null);
 
         return response()->json($this->lists->payload($item, $request->user()), 201);
     }
@@ -48,6 +42,14 @@ class ShoppingListController extends Controller
     public function destroy(Request $request, int $id): Response
     {
         $this->item($request, $id)->delete();
+
+        return response()->noContent();
+    }
+
+    /** Saca el producto de las listas que ve la cuenta. */
+    public function removeProduct(Request $request, int $productId): Response
+    {
+        $this->lists->removeProduct($request->user(), $productId);
 
         return response()->noContent();
     }

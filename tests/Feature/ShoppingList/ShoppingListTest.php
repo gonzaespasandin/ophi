@@ -23,21 +23,33 @@ class ShoppingListTest extends TestCase
         return Product::create(['name' => 'Café', 'barcode' => '7790000000017', 'brand_id' => $brand->id, 'category_id' => $category->id, 'origin' => 'Argentina']);
     }
 
-    public function test_cada_cuenta_tiene_su_lista_con_productos_y_texto_libre(): void
+    public function test_cada_cuenta_tiene_su_lista_de_productos(): void
     {
         $ana = User::factory()->create(['name' => 'Ana']);
         $product = $this->product();
 
         $this->actingAs($ana)->postJson("/api/shopping-lists/{$ana->id}/items", ['product_id' => $product->id])->assertCreated();
         $this->actingAs($ana)->postJson("/api/shopping-lists/{$ana->id}/items", ['product_id' => $product->id])->assertCreated();
-        $this->actingAs($ana)->postJson("/api/shopping-lists/{$ana->id}/items", ['text' => 'pan'])->assertCreated();
+        // Solo productos de la base: el texto libre ya no se acepta.
+        $this->actingAs($ana)->postJson("/api/shopping-lists/{$ana->id}/items", ['text' => 'pan'])->assertUnprocessable();
 
         $lists = $this->actingAs($ana)->getJson('/api/shopping-lists')->assertOk()->json();
         $this->assertCount(1, $lists);
         $this->assertTrue($lists[0]['mine']);
-        // El mismo producto pendiente no se repite.
-        $this->assertSame(['pan', null], array_column($lists[0]['items'], 'text'));
-        $this->assertSame('Café', $lists[0]['items'][1]['product']['name']);
+        $this->assertCount(1, $lists[0]['items']);
+        $this->assertSame('Café', $lists[0]['items'][0]['product']['name']);
+    }
+
+    public function test_tocar_otra_vez_lo_saca_y_la_ficha_sabe_si_esta(): void
+    {
+        $ana = User::factory()->create();
+        $product = $this->product();
+        $this->actingAs($ana)->postJson("/api/shopping-lists/{$ana->id}/items", ['product_id' => $product->id])->assertCreated();
+
+        $this->actingAs($ana)->getJson("/api/products/{$product->id}")->assertOk()->assertJsonPath('in_shopping_list', true);
+
+        $this->actingAs($ana)->deleteJson("/api/shopping-lists/products/{$product->id}")->assertNoContent();
+        $this->actingAs($ana)->getJson("/api/products/{$product->id}")->assertOk()->assertJsonPath('in_shopping_list', false);
     }
 
     public function test_quien_se_sumo_a_un_perfil_ve_y_edita_la_lista_de_esa_familia(): void
@@ -46,8 +58,9 @@ class ShoppingListTest extends TestCase
         $leo = User::factory()->create(['name' => 'Leo']);
         $profile = Profile::factory()->forOwner($ana)->create();
         $profile->sharedUsers()->attach($leo->id, ['can_edit' => true]);
+        $product = $this->product();
 
-        $item = $this->actingAs($leo)->postJson("/api/shopping-lists/{$ana->id}/items", ['text' => 'leche sin lactosa'])->assertCreated()->json();
+        $item = $this->actingAs($leo)->postJson("/api/shopping-lists/{$ana->id}/items", ['product_id' => $product->id])->assertCreated()->json();
 
         $lists = collect($this->actingAs($ana)->getJson('/api/shopping-lists')->json());
         $this->assertSame('Leo', $lists->firstWhere('mine', true)['items'][0]['added_by_name']);
@@ -65,11 +78,14 @@ class ShoppingListTest extends TestCase
     {
         $ana = User::factory()->create();
         $extrano = User::factory()->create();
-        $item = $this->actingAs($ana)->postJson("/api/shopping-lists/{$ana->id}/items", ['text' => 'pan'])->json();
+        $product = $this->product();
+        $item = $this->actingAs($ana)->postJson("/api/shopping-lists/{$ana->id}/items", ['product_id' => $product->id])->json();
 
-        $this->actingAs($extrano)->postJson("/api/shopping-lists/{$ana->id}/items", ['text' => 'algo'])->assertNotFound();
+        $this->actingAs($extrano)->postJson("/api/shopping-lists/{$ana->id}/items", ['product_id' => $product->id])->assertNotFound();
         $this->actingAs($extrano)->patchJson("/api/shopping-list-items/{$item['id']}", ['checked' => true])->assertNotFound();
         $this->actingAs($extrano)->deleteJson("/api/shopping-list-items/{$item['id']}")->assertNotFound();
+        $this->actingAs($extrano)->deleteJson("/api/shopping-lists/products/{$product->id}")->assertNoContent();
+        $this->assertTrue(app(\App\Services\ShoppingListService::class)->contains($ana, $product->id));
         $this->actingAs($extrano)->postJson("/api/shopping-lists/{$extrano->id}/items", [])->assertUnprocessable();
     }
 }

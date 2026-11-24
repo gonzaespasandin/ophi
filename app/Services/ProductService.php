@@ -195,14 +195,7 @@ class ProductService
         $query = Product::with(['ingredients.parents', 'brand', 'category', 'categories']);
 
         if ($request->query('q')) {
-            $name = trim($request->query('q'));
-
-            $query->where(function ($q) use ($name) {
-                $q->where('name', 'like', "%{$name}%")
-                ->orWhereHas('brand', function ($subQuery) use ($name) {
-                    $subQuery->where('name', 'like', "%{$name}%");
-                });
-            });
+            self::matchText($query, trim($request->query('q')));
         }
 
         if($request->query('brands')) {
@@ -239,11 +232,36 @@ class ProductService
     }
 
     static public function findMatchByName(string $name) {
-        $products = Product::with(['brand', 'ingredients.parents'])->select('id', 'name', 'barcode', 'brand_id')->where('name', 'like', "%$name%")->orwhereHas('brand', function($query) use ($name) {
-                $query->where('name', 'like', "%$name%");
-            })->limit(4)->get();
+        $query = Product::with(['brand', 'ingredients.parents'])->select('id', 'name', 'barcode', 'brand_id');
+        self::matchText($query, trim($name));
 
-        return $products;
+        return $query->limit(4)->get();
+    }
+
+    /**
+     * Lo que se escribió en el buscador. Solo números: el código de barras o el
+     * RNPA (por el principio, con índice). Con letras: nombre o marca, sin
+     * mirar esas columnas. La marca se busca una sola vez y no producto por
+     * producto.
+     */
+    static public function matchText(\Illuminate\Database\Eloquent\Builder $query, string $text): void
+    {
+        if ($text === '') {
+            return;
+        }
+        if (! preg_match('/[\p{L}]/u', $text) && strlen($digits = preg_replace('/\D/', '', $text)) >= 4) {
+            // El RNPA puede estar guardado con o sin el cero adelante.
+            $rnpa = ltrim($digits, '0');
+            $query->where(fn ($codes) => $codes->where('barcode', 'like', $digits.'%')
+                ->orWhere('rnpa', 'like', $digits.'%')
+                ->when($rnpa !== '' && $rnpa !== $digits, fn ($withoutZero) => $withoutZero->orWhere('rnpa', 'like', $rnpa.'%'))
+                ->when($rnpa === $digits, fn ($withZero) => $withZero->orWhere('rnpa', 'like', '0'.$digits.'%')));
+
+            return;
+        }
+        $like = '%'.addcslashes($text, '%_\\').'%';
+        $query->where(fn ($names) => $names->where('name', 'like', $like)
+            ->orWhereIn('brand_id', fn ($brands) => $brands->select('id')->from('brands')->where('name', 'like', $like)));
     }
 
     static public function getOrigins(?string $query = null) {

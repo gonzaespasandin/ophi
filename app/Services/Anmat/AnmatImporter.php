@@ -104,7 +104,7 @@ class AnmatImporter
                     'date' => now(),
                 ],
             );
-            $notification->users()->syncWithoutDetaching($userIds->all());
+            app(\App\Services\NotificationService::class)->deliver($notification, $userIds->all());
             $users += $userIds->count();
         }
 

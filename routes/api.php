@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\ProductSubmissionController;
 use App\Http\Controllers\Api\ProfileAvatarController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProfileSharingController;
+use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\ScannerController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\GooglePlaySubscriptionController;
@@ -144,6 +145,8 @@ Route::middleware(['auth:sanctum'])
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::get('/notifications/unread', [NotificationController::class, 'unread']);
         Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
+        Route::post('/devices', [DeviceController::class, 'store'])->middleware('throttle:30,60');
+        Route::delete('/devices', [DeviceController::class, 'destroy']);
         Route::post('/notifications/{id}/dismiss', [NotificationController::class, 'dismiss'])->whereNumber('id');
     });
 

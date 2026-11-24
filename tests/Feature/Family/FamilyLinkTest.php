@@ -182,4 +182,44 @@ class FamilyLinkTest extends TestCase
         $this->actingAs($leo)->deleteJson("/api/family/link-requests/{$id}")->assertNotFound();
         $this->actingAs($leo)->postJson("/api/family/link-requests/{$id}/resend")->assertNotFound();
     }
+
+    private function link(User $ana, User $leo): void
+    {
+        $leoCode = $this->codeOf($leo);
+        $this->actingAs($ana)->postJson('/api/family/link-requests', ['code' => $leoCode])->assertOk();
+        $requestId = collect($this->actingAs($leo)->getJson('/api/notifications')->json())->firstWhere('kind', 'link_request')['data']['request_id'];
+        $this->actingAs($leo)->postJson("/api/family/link-requests/{$requestId}/accept")->assertOk();
+    }
+
+    public function test_si_la_persona_vinculada_sale_del_hogar_se_avisa_a_quien_la_tenia(): void
+    {
+        $ana = $this->account('Ana', premium: true);
+        $leo = $this->account('Leo');
+        $this->link($ana, $leo);
+        $leoProfile = Profile::where('owner_id', $leo->id)->first();
+
+        $this->actingAs($leo)->deleteJson("/api/profiles/{$leoProfile->id}/members/{$ana->id}")->assertOk();
+
+        $notification = $this->actingAs($ana)->getJson('/api/notifications')->json('0');
+        $this->assertSame('family_left', $notification['kind']);
+        $this->assertSame('Leo salió de tu hogar', $notification['title']);
+        $this->assertSame(['Ana'], $this->visibleNames($ana));
+    }
+
+    public function test_si_quien_agrego_saca_a_la_persona_se_le_avisa_a_ella(): void
+    {
+        $ana = $this->account('Ana', premium: true);
+        $leo = $this->account('Leo');
+        $this->link($ana, $leo);
+        $leoProfile = Profile::where('owner_id', $leo->id)->first();
+
+        $this->actingAs($ana)->deleteJson("/api/profiles/{$leoProfile->id}/membership")->assertOk();
+
+        $notification = $this->actingAs($leo)->getJson('/api/notifications')->json('0');
+        $this->assertSame('family_left', $notification['kind']);
+        $this->assertSame('Ana te quitó de su hogar', $notification['title']);
+        // Salir dos veces no vuelve a avisar.
+        $this->actingAs($ana)->deleteJson("/api/profiles/{$leoProfile->id}/membership")->assertNotFound();
+        $this->assertSame(1, collect($this->actingAs($leo)->getJson('/api/notifications')->json())->where('kind', 'family_left')->count());
+    }
 }

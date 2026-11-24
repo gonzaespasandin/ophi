@@ -47,4 +47,10 @@ return [
         'service_account' => env('GOOGLE_PLAY_SERVICE_ACCOUNT'),
     ],
 
+    // Avisos con la app cerrada (Firebase Cloud Messaging): ruta al JSON de la
+    // cuenta de servicio del proyecto de Firebase. Sin configurar, no se manda nada.
+    'fcm' => [
+        'credentials' => env('FCM_CREDENTIALS'),
+    ],
+
 ];

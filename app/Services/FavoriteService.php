@@ -64,7 +64,7 @@ class FavoriteService
             'body' => 'Está en tus favoritos: revisá si sigue siendo apto para tus perfiles.',
             'date' => now(),
         ]);
-        $notification->users()->syncWithoutDetaching($stale->pluck('user_id')->all());
+        app(NotificationService::class)->deliver($notification, $stale->pluck('user_id')->all());
         Favorite::whereIn('id', $stale->pluck('id'))->update(['ingredients_fingerprint' => $fingerprint]);
 
         return $stale->count();

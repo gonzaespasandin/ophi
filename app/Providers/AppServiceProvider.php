@@ -21,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
             config('services.google_play.package_name'),
             config('services.google_play.service_account'),
         ));
+        $this->app->singleton(\App\Services\Push\PushService::class, fn () => new \App\Services\Push\PushService(
+            config('services.fcm.credentials'),
+        ));
     }
 
     /**

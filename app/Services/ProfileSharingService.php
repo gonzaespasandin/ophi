@@ -16,6 +16,8 @@ use InvalidArgumentException;
  */
 class ProfileSharingService
 {
+    public function __construct(private readonly NotificationService $notifications) {}
+
     /** Sin letras que se confunden (0/O, 1/I/L). */
     private const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -55,14 +57,34 @@ class ProfileSharingService
         return $profile;
     }
 
+    /** Quien veía el perfil lo saca de su hogar: se le avisa a la persona dueña. */
     public function leave(User $user, Profile $profile): void
     {
-        $profile->sharedUsers()->detach($user->id);
+        if ($profile->sharedUsers()->detach($user->id) && $profile->owner_id) {
+            $this->notifications->send(
+                (int) $profile->owner_id,
+                'family_left',
+                "{$user->name} te quitó de su hogar",
+                'Ya no ve tu perfil ni te tiene en cuenta al escanear. Si fue un error, te puede volver a agregar.',
+                ['user_id' => $user->id],
+            );
+        }
     }
 
+    /** La persona dueña deja de compartir su perfil con alguien: se le avisa a quien lo veía. */
     public function removeMember(Profile $profile, int $userId): void
     {
-        $profile->sharedUsers()->detach($userId);
+        if ($profile->sharedUsers()->detach($userId)) {
+            $owner = $profile->owner_id ? User::find($profile->owner_id) : null;
+            $name = $owner?->name ?? $profile->name;
+            $this->notifications->send(
+                $userId,
+                'family_left',
+                "{$name} salió de tu hogar",
+                "Ya no ves el perfil de {$profile->name} ni se tiene en cuenta al escanear.",
+                ['user_id' => $owner?->id, 'profile_id' => $profile->id],
+            );
+        }
     }
 
     /** @return array<int, array{id: int, name: string}> */

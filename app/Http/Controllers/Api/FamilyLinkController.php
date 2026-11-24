@@ -35,6 +35,29 @@ class FamilyLinkController extends Controller
         });
     }
 
+    public function sent(Request $request): JsonResponse
+    {
+        return response()->json($this->links->sent($request->user()));
+    }
+
+    public function resend(Request $request, int $id): JsonResponse
+    {
+        return $this->attempt(function () use ($request, $id) {
+            $link = $this->links->resend($request->user(), $id);
+
+            return ['message' => "Le recordamos la solicitud a {$link->target->name}."];
+        });
+    }
+
+    public function cancel(Request $request, int $id): JsonResponse
+    {
+        return $this->attempt(function () use ($request, $id) {
+            $this->links->cancel($request->user(), $id);
+
+            return ['message' => 'Eliminaste la solicitud.'];
+        });
+    }
+
     public function accept(Request $request, int $id): JsonResponse
     {
         return $this->attempt(function () use ($request, $id) {

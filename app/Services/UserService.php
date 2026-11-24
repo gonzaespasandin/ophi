@@ -14,7 +14,7 @@ class UserService {
             return [];
         }
 
-        $ingredientIds = auth()->user()->visibleProfiles()
+        $ingredientIds = auth()->user()->scanProfiles()
             ->with('ingredients')
             ->get()
             ->pluck('ingredients')
@@ -56,7 +56,7 @@ class UserService {
             return collect();
         }
 
-        return auth()->user()->visibleProfiles()
+        return auth()->user()->scanProfiles()
             ->with('ingredients')
             ->get()
             ->mapWithKeys(fn ($profile) => [
@@ -76,7 +76,7 @@ class UserService {
             return collect();
         }
 
-        return auth()->user()->visibleProfiles()
+        return auth()->user()->scanProfiles()
             ->get(['profiles.id', 'profiles.custom_terms'])
             ->mapWithKeys(fn ($profile) => [$profile->id => array_values($profile->custom_terms ?? [])]);
     }

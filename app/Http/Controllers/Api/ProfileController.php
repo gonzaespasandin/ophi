@@ -11,6 +11,7 @@ use App\Services\ProfileService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ProfileController extends Controller
 {
@@ -58,6 +59,21 @@ class ProfileController extends Controller
         } catch (\Exception $e) {
             return response()->json(['errors' => $e->getMessage()], 422);
         }
+    }
+
+    /** Ocultar (o volver a mostrar) un perfil para esta cuenta: no cuenta al escanear. */
+    public function hide(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate(['hidden' => 'required|boolean']);
+        $user = $request->user();
+        abort_unless($user->visibleProfiles()->where('profiles.id', $id)->exists(), 404);
+        if ($data['hidden']) {
+            DB::table('hidden_profiles')->insertOrIgnore(['user_id' => $user->id, 'profile_id' => $id]);
+        } else {
+            DB::table('hidden_profiles')->where('user_id', $user->id)->where('profile_id', $id)->delete();
+        }
+
+        return response()->json(['message' => $data['hidden'] ? 'Perfil oculto: no se tiene en cuenta al escanear' : 'El perfil vuelve a contar al escanear', 'hidden' => (bool) $data['hidden']]);
     }
 
     public function update(int $id, Request $request): JsonResponse

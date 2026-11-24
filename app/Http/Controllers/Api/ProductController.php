@@ -158,7 +158,7 @@ class ProductController extends Controller
         }
 
         $profiles = Auth::user()
-            ->visibleProfiles()
+            ->scanProfiles()
             ->with('ingredients')
             ->get();
 

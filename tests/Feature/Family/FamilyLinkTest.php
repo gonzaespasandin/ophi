@@ -140,4 +140,46 @@ class FamilyLinkTest extends TestCase
         $this->actingAs($leo)->getJson('/api/notifications/unread')->assertJsonPath('count', 0);
         $this->assertSame([], $this->actingAs($leo)->getJson("/api/notifications?after_id={$first}")->json());
     }
+
+    public function test_se_puede_reenviar_tres_veces_cada_24_horas_y_eliminar(): void
+    {
+        $ana = $this->account('Ana', premium: true);
+        $leo = $this->account('Leo');
+        $leoCode = $this->codeOf($leo);
+        $this->actingAs($ana)->postJson('/api/family/link-requests', ['code' => $leoCode])->assertOk();
+        $sent = $this->actingAs($ana)->getJson('/api/family/link-requests/sent')->assertOk()->json('0');
+        $this->assertSame('Leo', $sent['name']);
+        $this->assertSame(3, $sent['resends_left']);
+        $this->assertNotNull($sent['next_resend_at']);
+
+        // Antes de las 24 horas, no.
+        $this->actingAs($ana)->postJson("/api/family/link-requests/{$sent['id']}/resend")->assertUnprocessable();
+        for ($i = 0; $i < 3; $i++) {
+            $this->travel(25)->hours();
+            $this->actingAs($ana)->postJson("/api/family/link-requests/{$sent['id']}/resend")->assertOk();
+        }
+        $this->travel(25)->hours();
+        $this->actingAs($ana)->postJson("/api/family/link-requests/{$sent['id']}/resend")->assertUnprocessable();
+        $this->assertSame(0, $this->actingAs($ana)->getJson('/api/family/link-requests/sent')->json('0.resends_left'));
+
+        // A Leo le queda un solo aviso en la campana (el último), no cuatro.
+        $this->assertCount(1, collect($this->actingAs($leo)->getJson('/api/notifications')->json())->where('kind', 'link_request'));
+
+        $this->actingAs($ana)->deleteJson("/api/family/link-requests/{$sent['id']}")->assertOk();
+        $this->assertSame([], $this->actingAs($ana)->getJson('/api/family/link-requests/sent')->json());
+        $this->assertCount(0, collect($this->actingAs($leo)->getJson('/api/notifications')->json())->where('kind', 'link_request'));
+        $this->actingAs($leo)->postJson("/api/family/link-requests/{$sent['id']}/accept")->assertUnprocessable();
+    }
+
+    public function test_solo_quien_la_mando_la_reenvia_o_la_elimina(): void
+    {
+        $ana = $this->account('Ana', premium: true);
+        $leo = $this->account('Leo');
+        $leoCode = $this->codeOf($leo);
+        $this->actingAs($ana)->postJson('/api/family/link-requests', ['code' => $leoCode])->assertOk();
+        $id = $this->actingAs($ana)->getJson('/api/family/link-requests/sent')->json('0.id');
+
+        $this->actingAs($leo)->deleteJson("/api/family/link-requests/{$id}")->assertNotFound();
+        $this->actingAs($leo)->postJson("/api/family/link-requests/{$id}/resend")->assertNotFound();
+    }
 }

@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\DB;
 class FamilyLinkService
 {
     public const MAX_PROFILES = 10;
+    /** Una solicitud se puede reenviar hasta 3 veces, con al menos 24 horas entre envíos. */
+    public const MAX_RESENDS = 3;
+    public const RESEND_AFTER_HOURS = 24;
 
     public function __construct(
         private readonly ReferralService $referrals,
@@ -34,16 +37,94 @@ class FamilyLinkService
             return $pending;
         }
 
-        $request = FamilyLinkRequest::create(['requester_id' => $requester->id, 'target_id' => $target->id, 'via' => $via]);
+        $request = FamilyLinkRequest::create(['requester_id' => $requester->id, 'target_id' => $target->id, 'via' => $via, 'last_sent_at' => now()]);
+        $this->notifyTarget($request, $requester);
+
+        return $request;
+    }
+
+    /** Las solicitudes que mandó la cuenta y siguen esperando respuesta. */
+    public function sent(User $requester): \Illuminate\Support\Collection
+    {
+        return FamilyLinkRequest::with('target:id,name')
+            ->where('requester_id', $requester->id)
+            ->where('status', 'pending')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (FamilyLinkRequest $request) => [
+                'id' => $request->id,
+                'name' => $request->target?->name,
+                'created_at' => $request->created_at?->toIso8601String(),
+                'last_sent_at' => ($request->last_sent_at ?? $request->created_at)?->toIso8601String(),
+                'resends_left' => max(0, self::MAX_RESENDS - (int) $request->resend_count),
+                // null: se puede reenviar ya (o no quedan reenvíos).
+                'next_resend_at' => $this->nextResendAt($request)?->toIso8601String(),
+            ])
+            ->values();
+    }
+
+    /** Recordarle la solicitud a la otra cuenta: hasta 3 veces, de a una cada 24 horas. */
+    public function resend(User $requester, int $requestId): FamilyLinkRequest
+    {
+        $request = $this->pendingSentBy($requester, $requestId);
+        if ((int) $request->resend_count >= self::MAX_RESENDS) {
+            throw new FamilyLinkException('Ya la reenviaste '.self::MAX_RESENDS.' veces.');
+        }
+        if ($next = $this->nextResendAt($request)) {
+            throw new FamilyLinkException('La podés reenviar desde el '.$next->format('d/m').' a las '.$next->format('H:i').'.');
+        }
+        $request->update(['resend_count' => $request->resend_count + 1, 'last_sent_at' => now()]);
+        $this->archiveTargetNotifications($request);
+        $this->notifyTarget($request, $requester);
+
+        return $request;
+    }
+
+    /** Cancelarla: a la otra cuenta le desaparece de la campana. */
+    public function cancel(User $requester, int $requestId): void
+    {
+        $request = $this->pendingSentBy($requester, $requestId);
+        $request->update(['status' => 'cancelled', 'responded_at' => now()]);
+        $this->archiveTargetNotifications($request);
+    }
+
+    private function pendingSentBy(User $requester, int $requestId): FamilyLinkRequest
+    {
+        $request = FamilyLinkRequest::where('id', $requestId)->where('requester_id', $requester->id)->first()
+            ?? throw new FamilyLinkException('No encontramos la solicitud.', 404);
+        if ($request->status !== 'pending') {
+            throw new FamilyLinkException('Esa solicitud ya no está pendiente.');
+        }
+
+        return $request;
+    }
+
+    private function nextResendAt(FamilyLinkRequest $request): ?\Carbon\CarbonInterface
+    {
+        if ((int) $request->resend_count >= self::MAX_RESENDS) {
+            return null;
+        }
+        $next = ($request->last_sent_at ?? $request->created_at)->copy()->addHours(self::RESEND_AFTER_HOURS);
+
+        return $next->isFuture() ? $next : null;
+    }
+
+    private function notifyTarget(FamilyLinkRequest $request, User $requester): void
+    {
         $this->notifications->send(
-            $target->id,
+            $request->target_id,
             'link_request',
             "{$requester->name} quiere sumarte a su familia",
             'Si aceptás, va a ver tu perfil para escanear productos pensando en vos. Tu perfil lo seguís editando vos.',
             ['request_id' => $request->id, 'requester_name' => $requester->name],
         );
+    }
 
-        return $request;
+    /** Los avisos anteriores de esta solicitud dejan de estar en la campana de la otra cuenta. */
+    private function archiveTargetNotifications(FamilyLinkRequest $request): void
+    {
+        $ids = \App\Models\Notification::where('kind', 'link_request')->where('data->request_id', $request->id)->pluck('id');
+        DB::table('user_notification')->where('user_id', $request->target_id)->whereIn('notification_id', $ids)->update(['is_archived' => true, 'is_read' => true]);
     }
 
     public function accept(User $target, int $requestId): FamilyLinkRequest

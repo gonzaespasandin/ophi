@@ -59,6 +59,8 @@ class ProfileService
             'updated_at' => $profile->updated_at,
             'ingredients' => $profile->ingredients->values(),
             'ingredient_ids' => $ingredientIds,
+            // Esta cuenta lo ocultó: se sigue viendo en la familia, pero no cuenta al escanear.
+            'hidden' => Auth::check() && in_array((int) $profile->id, Auth::user()->hiddenProfileIds(), true),
             // Lo que evita y no está en la lista: se busca por nombre en el envase.
             'custom_terms' => array_values($profile->custom_terms ?? []),
             // Las restricciones que toleran trazas ("puede contener"): id => 1.

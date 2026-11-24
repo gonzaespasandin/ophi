@@ -84,6 +84,21 @@ class User extends Authenticatable implements CanResetPasswordContract
         });
     }
 
+    /**
+     * Los perfiles que cuentan al escanear: los visibles menos los que esta
+     * cuenta ocultó.
+     */
+    public function scanProfiles(): Builder
+    {
+        return $this->visibleProfiles()->whereNotIn('profiles.id', fn ($hidden) => $hidden->select('profile_id')->from('hidden_profiles')->where('user_id', $this->id));
+    }
+
+    /** @return array<int, int> los perfiles que esta cuenta ocultó */
+    public function hiddenProfileIds(): array
+    {
+        return \Illuminate\Support\Facades\DB::table('hidden_profiles')->where('user_id', $this->id)->pluck('profile_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     /** Avisos de la app (tabla notifications propia; no las de Laravel de Notifiable). */
     public function appNotifications(): BelongsToMany
     {

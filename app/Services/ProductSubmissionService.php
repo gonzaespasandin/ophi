@@ -64,7 +64,7 @@ class ProductSubmissionService
             : Ingredient::with('parents')->whereIn('name', $names)->get()->keyBy(fn ($ingredient) => $ingredient->name);
         $traces = collect($items)->filter(fn ($item) => $item['is_trace'])->pluck('name')->flip();
 
-        $profiles = $user->visibleProfiles()->with('ingredients')->get();
+        $profiles = $user->scanProfiles()->with('ingredients')->get();
         $compatibility = $this->compatibility->forProfiles(
             $profiles,
             $known->values(),

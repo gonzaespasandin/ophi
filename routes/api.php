@@ -57,6 +57,7 @@ Route::post('/reset-password', [AuthController::class, 'reset_password']);
 Route::get('/user-profiles', [ProfileController::class, 'get_auth_user_profiles'])->middleware('auth:sanctum');
 Route::post('/profiles', [ProfileController::class, 'store'])->middleware('auth:sanctum');
 Route::put('/profiles/{id}', [ProfileController::class, 'update'])->middleware('auth:sanctum');
+Route::put('/profiles/{id}/hidden', [ProfileController::class, 'hide'])->whereNumber('id')->middleware('auth:sanctum');
 Route::delete('/profiles/{id}', [ProfileController::class, 'destroy'])->middleware('auth:sanctum');
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/profiles/{id}/avatar', [ProfileAvatarController::class, 'show'])->whereNumber('id');
@@ -129,6 +130,9 @@ Route::middleware(['auth:sanctum'])
         Route::get('/brands/{id}/page', [BrandPageController::class, 'show'])->whereNumber('id');
         Route::get('/family/code', [FamilyLinkController::class, 'code']);
         Route::post('/family/link-requests', [FamilyLinkController::class, 'request'])->middleware('throttle:20,60');
+        Route::get('/family/link-requests/sent', [FamilyLinkController::class, 'sent']);
+        Route::post('/family/link-requests/{id}/resend', [FamilyLinkController::class, 'resend'])->whereNumber('id');
+        Route::delete('/family/link-requests/{id}', [FamilyLinkController::class, 'cancel'])->whereNumber('id');
         Route::post('/family/link-requests/{id}/accept', [FamilyLinkController::class, 'accept'])->whereNumber('id');
         Route::post('/family/link-requests/{id}/reject', [FamilyLinkController::class, 'reject'])->whereNumber('id');
         Route::get('/family/invitations/{code}', [FamilyLinkController::class, 'invitation'])->middleware('throttle:30,1');

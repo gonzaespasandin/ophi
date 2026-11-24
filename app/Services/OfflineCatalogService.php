@@ -6,13 +6,18 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * El catálogo para el modo sin conexión de las apps: los productos con código
- * de barras y sus ingredientes, en un formato compacto (cada ingrediente una
- * sola vez). Con esto la app calcula el resultado sin internet.
+ * Lo que las apps guardan para escanear sin conexión, además de los productos
+ * que cada usuario ya escaneó: los más escaneados de los últimos días, con sus
+ * ingredientes en un formato compacto (cada ingrediente una sola vez). Con
+ * esto la app calcula el resultado sin internet.
  */
 class OfflineCatalogService
 {
-    private const CACHE_KEY = 'offline_catalog_v1';
+    private const CACHE_KEY = 'offline_catalog_v2';
+
+    /** Cuántos productos van y de qué ventana de escaneos salen. */
+    public const TOP = 30;
+    public const DAYS = 90;
 
     public function snapshot(): array
     {
@@ -26,13 +31,25 @@ class OfflineCatalogService
 
     private function build(): array
     {
-        $products = DB::table('products')
-            ->leftJoin('brands', 'brands.id', '=', 'products.brand_id')
+        $top = DB::table('scans_history')
+            ->join('products', 'products.id', '=', 'scans_history.product_id')
+            ->where('scans_history.scanned_at', '>=', now()->subDays(self::DAYS))
             ->whereNotNull('products.barcode')
             ->where('products.barcode', '!=', '')
             ->where(fn ($query) => $query->whereNull('products.active')->orWhere('products.active', true))
-            ->orderBy('products.id')
-            ->get(['products.id', 'products.barcode', 'products.name', 'brands.name as brand']);
+            ->groupBy('scans_history.product_id')
+            ->orderByRaw('COUNT(*) DESC')
+            ->orderByRaw('MAX(scans_history.scanned_at) DESC')
+            ->limit(self::TOP)
+            ->pluck('scans_history.product_id');
+
+        $order = $top->flip();
+        $products = DB::table('products')
+            ->leftJoin('brands', 'brands.id', '=', 'products.brand_id')
+            ->whereIn('products.id', $top)
+            ->get(['products.id', 'products.barcode', 'products.name', 'brands.name as brand'])
+            ->sortBy(fn ($product) => $order[$product->id])
+            ->values();
 
         $links = DB::table('ingredient_product')
             ->whereIn('product_id', $products->pluck('id'))

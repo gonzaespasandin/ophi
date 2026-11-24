@@ -34,7 +34,20 @@ class OfflineCatalogTest extends TestCase
         return $user;
     }
 
-    public function test_trae_los_productos_con_codigo_y_sus_ingredientes_con_padres(): void
+    private function scan(Product $product, int $times, int $daysAgo = 1): void
+    {
+        $user = User::factory()->create();
+        for ($i = 0; $i < $times; $i++) {
+            DB::table('scans_history')->insert(['user_id' => $user->id, 'product_id' => $product->id, 'scanned_at' => now()->subDays($daysAgo), 'created_at' => now(), 'updated_at' => now()]);
+        }
+    }
+
+    private function product(string $name, ?string $barcode, Brand $brand, Category $category): Product
+    {
+        return Product::create(['name' => $name, 'barcode' => $barcode, 'brand_id' => $brand->id, 'category_id' => $category->id, 'origin' => 'Argentina']);
+    }
+
+    public function test_trae_los_mas_escaneados_de_los_ultimos_90_dias_con_sus_ingredientes(): void
     {
         $brand = Brand::create(['name' => 'Dulce Casa']);
         $category = Category::create(['name' => 'Golosinas']);
@@ -42,16 +55,36 @@ class OfflineCatalogTest extends TestCase
         $trigo = new Ingredient(); $trigo->name = 'harina de trigo'; $trigo->save();
         $mani = new Ingredient(); $mani->name = 'maní'; $mani->save();
         DB::table('ingredient_ingredient')->insert(['parent_id' => $gluten->id, 'child_id' => $trigo->id]);
-        $alfajor = Product::create(['name' => 'Alfajor', 'barcode' => '7791234567897', 'brand_id' => $brand->id, 'category_id' => $category->id, 'origin' => 'Argentina']);
+        $alfajor = $this->product('Alfajor', '7791234567897', $brand, $category);
         $alfajor->ingredients()->attach([$trigo->id => ['is_trace' => false], $mani->id => ['is_trace' => true]]);
-        Product::create(['name' => 'Sin código', 'brand_id' => $brand->id, 'category_id' => $category->id, 'origin' => 'Argentina']);
+        $galletitas = $this->product('Galletitas', '7790000000017', $brand, $category);
+        $viejo = $this->product('Escaneado hace mucho', '7790000000024', $brand, $category);
+        $sinCodigo = $this->product('Sin código', null, $brand, $category);
+        $this->product('Nunca escaneado', '7790000000031', $brand, $category);
+        $this->scan($galletitas, 1);
+        $this->scan($alfajor, 3);
+        $this->scan($viejo, 5, daysAgo: 100);
+        $this->scan($sinCodigo, 5);
 
         $response = $this->actingAs($this->user(premium: true))->getJson('/api/offline/catalog')->assertOk();
 
-        $this->assertCount(1, $response->json('products'));
+        $this->assertSame(['Alfajor', 'Galletitas'], array_column($response->json('products'), 2));
         $this->assertSame([$alfajor->id, '7791234567897', 'Alfajor', 'Dulce Casa', [[$trigo->id, 0], [$mani->id, 1]]], $response->json('products.0'));
         $this->assertSame(['harina de trigo', [$gluten->id]], $response->json("ingredients.{$trigo->id}"));
         $this->assertNotNull($response->json('generated_at'));
+    }
+
+    public function test_son_como_mucho_30(): void
+    {
+        $brand = Brand::create(['name' => 'Marca']);
+        $category = Category::create(['name' => 'Varios']);
+        for ($i = 1; $i <= 32; $i++) {
+            $this->scan($this->product("Producto $i", sprintf('779%010d', $i), $brand, $category), 1);
+        }
+
+        $response = $this->actingAs($this->user(premium: true))->getJson('/api/offline/catalog')->assertOk();
+
+        $this->assertCount(30, $response->json('products'));
     }
 
     public function test_es_de_premium(): void

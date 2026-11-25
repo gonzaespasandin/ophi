@@ -43,6 +43,8 @@ class User extends Authenticatable implements CanResetPasswordContract
     protected $hidden = [
         'password',
         'remember_token',
+        'link_code',
+        'referral_code',
     ];
 
     protected $appends = [

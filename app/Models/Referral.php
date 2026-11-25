@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Referral extends Model
 {
-    protected $fillable = ['referrer_id', 'referred_id', 'referrer_rewarded'];
+    protected $fillable = ['referrer_id', 'referred_id', 'email_hash', 'referrer_rewarded'];
 
     protected function casts(): array
     {

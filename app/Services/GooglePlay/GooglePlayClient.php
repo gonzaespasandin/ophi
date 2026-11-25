@@ -10,4 +10,12 @@ interface GooglePlayClient
 
     /** Sin reconocimiento, Google reembolsa la compra a los 3 días. */
     public function acknowledge(string $productId, string $purchaseToken): void;
+
+    /**
+     * Corre el próximo cobro (o el vencimiento) esa cantidad de días sin
+     * cobrarlos. Devuelve el vencimiento nuevo.
+     *
+     * @throws GooglePlayException
+     */
+    public function defer(string $purchaseToken, int $days): \Carbon\CarbonImmutable;
 }

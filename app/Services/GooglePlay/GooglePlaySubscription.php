@@ -18,6 +18,8 @@ final class GooglePlaySubscription
         public readonly array $offerTags = [],
         /** El plan base de Play Console (mensual o anual). */
         public readonly ?string $basePlanId = null,
+        /** Lo pide Google para correr el cobro. */
+        public readonly ?string $etag = null,
     ) {}
 
     /** Se compró el plan base anual. */
@@ -54,6 +56,7 @@ final class GooglePlaySubscription
             offerId: $line['offerDetails']['offerId'] ?? null,
             offerTags: array_values($line['offerDetails']['offerTags'] ?? []),
             basePlanId: $line['offerDetails']['basePlanId'] ?? null,
+            etag: $data['etag'] ?? null,
         );
     }
 }

@@ -22,14 +22,14 @@ class FamilyLinkService
     public const RESEND_AFTER_HOURS = 24;
 
     public function __construct(
-        private readonly ReferralService $referrals,
+        private readonly LinkCodeService $codes,
         private readonly NotificationService $notifications,
     ) {}
 
     /** Con el código de la otra cuenta: le llega la solicitud para aceptar o rechazar. */
     public function request(User $requester, string $code, string $via = 'code'): FamilyLinkRequest
     {
-        $target = $this->referrals->userFor($code) ?? throw new FamilyLinkException('No encontramos ese código. Revisá que tenga la forma AA 000 AAA.');
+        $target = $this->codes->userFor($code) ?? throw new FamilyLinkException('No encontramos ese código. Revisá que tenga la forma AA 000 AAA.');
         $this->assertCanLink($requester, $target);
 
         $pending = FamilyLinkRequest::where('requester_id', $requester->id)->where('target_id', $target->id)->where('status', 'pending')->first();
@@ -135,7 +135,6 @@ class FamilyLinkService
         $this->link($requester, $target);
         $request->update(['status' => 'accepted', 'responded_at' => now()]);
         $this->notifications->send($requester->id, 'link_accepted', "{$target->name} aceptó sumarse a tu familia", 'Ya ves su perfil en tu familia.', ['user_id' => $target->id]);
-        $this->referrals->creditIfEligible($requester, $target);
 
         return $request;
     }
@@ -152,7 +151,7 @@ class FamilyLinkService
     /** Quién invita, para confirmar antes de aceptar la invitación. */
     public function inviter(string $code): ?User
     {
-        return $this->referrals->userFor($code);
+        return $this->codes->userFor($code);
     }
 
     /** Aceptar la invitación de otra cuenta: esa cuenta pasa a ver el perfil de quien acepta. */
@@ -163,7 +162,6 @@ class FamilyLinkService
         $this->link($inviter, $target);
         FamilyLinkRequest::create(['requester_id' => $inviter->id, 'target_id' => $target->id, 'via' => 'invite', 'status' => 'accepted', 'responded_at' => now()]);
         $this->notifications->send($inviter->id, 'link_accepted', "{$target->name} aceptó tu invitación", 'Ya ves su perfil en tu familia.', ['user_id' => $target->id]);
-        $this->referrals->creditIfEligible($target, $inviter);
 
         return $inviter;
     }

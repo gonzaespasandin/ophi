@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use App\Services\AuthService;
-use App\Services\ReferralService;
+use App\Services\LinkCodeService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -27,8 +27,8 @@ class FamilyTestAccountSeeder extends Seeder
 
         $restrictions = DB::table('ingredients')->whereIn('name', ['Gluten', 'Lactosa'])->pluck('id')->all();
         $user = AuthService::register(['email' => self::EMAIL, 'password' => 'asd.asd', 'ingredients' => $restrictions], 'Prueba');
-        $code = app(ReferralService::class)->codeFor($user);
+        $code = app(LinkCodeService::class)->codeFor($user);
 
-        $this->command?->info('Cuenta de prueba creada. Código para vincular: '.ReferralService::display($code));
+        $this->command?->info('Cuenta de prueba creada. Código para vincular: '.LinkCodeService::display($code));
     }
 }

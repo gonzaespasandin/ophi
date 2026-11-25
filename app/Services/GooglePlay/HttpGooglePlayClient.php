@@ -2,6 +2,7 @@
 
 namespace App\Services\GooglePlay;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -43,6 +44,23 @@ class HttpGooglePlayClient implements GooglePlayClient
         if (! $response->successful()) {
             throw new GooglePlayException('No se pudo reconocer la compra ('.$response->status().')');
         }
+    }
+
+    public function defer(string $purchaseToken, int $days): CarbonImmutable
+    {
+        // Google pide el etag de la suscripción tal como está ahora.
+        $current = $this->subscription($purchaseToken);
+        $response = Http::withToken($this->accessToken())
+            ->post(self::API.$this->packageName.'/purchases/subscriptionsv2/tokens/'.rawurlencode($purchaseToken).':defer', [
+                'deferralContext' => ['etag' => $current->etag, 'deferDuration' => ($days * 86400).'s'],
+            ]);
+
+        $expiry = $response->json('itemExpiryTimeDetails.0.expiryTime');
+        if (! $response->successful() || ! $expiry) {
+            throw new GooglePlayException('No se pudo correr el cobro ('.$response->status().')');
+        }
+
+        return CarbonImmutable::parse($expiry);
     }
 
     private function accessToken(): string

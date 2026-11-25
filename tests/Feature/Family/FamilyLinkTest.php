@@ -42,13 +42,13 @@ class FamilyLinkTest extends TestCase
         return collect($this->actingAs($user)->getJson('/api/user-profiles')->json())->pluck('name')->sort()->values()->all();
     }
 
-    public function test_el_codigo_tiene_la_forma_aa_000_aaa_y_es_el_mismo_que_el_de_invitar(): void
+    public function test_el_codigo_tiene_la_forma_aa_000_aaa_y_no_es_el_de_referidos(): void
     {
         $ana = $this->account('Ana');
         $code = $this->codeOf($ana);
 
         $this->assertMatchesRegularExpression('/^[A-Z]{2} [0-9]{3} [A-Z]{3}$/', $code);
-        $this->assertSame($code, $this->actingAs($ana)->getJson('/api/referrals')->json('code'));
+        $this->assertNotSame($code, $this->actingAs($ana)->getJson('/api/referrals')->json('code'));
         $this->assertStringEndsWith('/vincular/'.str_replace(' ', '', $code), $this->actingAs($ana)->getJson('/api/family/code')->json('invite_url'));
     }
 
@@ -71,7 +71,7 @@ class FamilyLinkTest extends TestCase
         $this->assertSame(['Leo'], $this->visibleNames($leo));
         $this->assertSame('accepted', collect($this->actingAs($leo)->getJson('/api/notifications')->json())->firstWhere('kind', 'link_request')['request_status']);
         $this->assertSame('link_accepted', $this->actingAs($ana)->getJson('/api/notifications')->json('0.kind'));
-        // Las cuentas viejas no cobran invitación.
+        // Vincular no es un referido.
         $this->assertSame(0, DB::table('referrals')->count());
     }
 
@@ -103,7 +103,7 @@ class FamilyLinkTest extends TestCase
         $this->actingAs($ana)->postJson('/api/family/link-requests', ['code' => 'XX 000 XXX'])->assertStatus(422);
     }
 
-    public function test_aceptar_una_invitacion_vincula_y_cuenta_como_invitacion_para_la_cuenta_nueva(): void
+    public function test_aceptar_una_invitacion_vincula_pero_no_es_un_referido(): void
     {
         $ana = $this->account('Ana', premium: true);
         $nueva = $this->account('Nueva');
@@ -114,9 +114,9 @@ class FamilyLinkTest extends TestCase
         $this->actingAs($nueva)->postJson("/api/family/invitations/{$code}/accept")->assertUnprocessable();
 
         $this->assertSame(['Ana', 'Nueva'], $this->visibleNames($ana));
-        $this->assertSame(1, DB::table('referrals')->where('referrer_id', $ana->id)->where('referred_id', $nueva->id)->count());
-        $this->assertTrue($nueva->fresh()->isPremium());
-        $this->assertContains('referral_reward', collect($this->actingAs($nueva)->getJson('/api/notifications')->json())->pluck('kind')->all());
+        // El referido se gana solo con una cuenta nueva registrada con el código de referidos.
+        $this->assertSame(0, DB::table('referrals')->count());
+        $this->assertFalse($nueva->fresh()->isPremium());
     }
 
     public function test_la_pagina_de_la_invitacion_es_publica(): void

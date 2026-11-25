@@ -7,7 +7,7 @@ use App\Services\ReferralService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** El código de invitación propio y canjear el de otra cuenta. */
+/** El código de referidos propio y, antes de registrarse, de quién es un código. */
 class ReferralController extends Controller
 {
     public function __construct(private readonly ReferralService $referrals) {}
@@ -17,19 +17,21 @@ class ReferralController extends Controller
         return response()->json($this->referrals->summary($request->user()));
     }
 
-    public function redeem(Request $request): JsonResponse
+    /** Sin sesión, al crear la cuenta: quién invita y si el código todavía sirve. */
+    public function lookup(string $code): JsonResponse
     {
-        $data = $request->validate(['code' => 'required|string|max:20'], ['code.required' => 'Escribí el código de invitación']);
-
-        try {
-            $this->referrals->redeem($request->user(), $data['code']);
-        } catch (\InvalidArgumentException $e) {
-            return response()->json(['message' => $e->getMessage(), 'errors' => ['code' => [$e->getMessage()]]], 422);
+        $referrer = $this->referrals->referrerFor($code);
+        if (! $referrer) {
+            return response()->json(['message' => 'No encontramos ese código de invitación.'], 404);
+        }
+        if ($this->referrals->remaining($referrer) <= 0) {
+            return response()->json(['message' => 'Ese código ya alcanzó su límite de invitaciones.'], 422);
         }
 
         return response()->json([
-            'message' => 'Listo: tenés '.ReferralService::REWARD_DAYS.' días de premium de regalo',
-            'summary' => $this->referrals->summary($request->user()->fresh()),
+            'name' => $referrer->name,
+            'code' => ReferralService::display($referrer->referral_code),
+            'reward_days' => ReferralService::REWARD_DAYS,
         ]);
     }
 }

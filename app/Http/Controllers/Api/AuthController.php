@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\ReferralService;
+use Illuminate\Validation\ValidationException;
+
 
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
@@ -73,6 +76,8 @@ class AuthController extends Controller
             // nacía vacío. La selección vacía es válida: se puede completar después.
             'ingredients' => 'nullable|array',
             'ingredients.*' => 'integer|exists:ingredients,id',
+            // El código de referidos de quien invitó (opcional): un mes de premium para los dos.
+            'referral_code' => 'nullable|string|max:40',
         ],
         [
             'terms_and_conditions.required' => 'Debes aceptar los términos y condiciones',
@@ -96,11 +101,22 @@ class AuthController extends Controller
             $name = substr($name, 0, 24);
         }
 
+        $referrals = app(ReferralService::class);
+        $referrer = null;
+        if (filled($data['referral_code'] ?? null)) {
+            $referrer = $referrals->referrerFor($data['referral_code']);
+            if ($problem = $referrals->problemWith($referrer, $data['email'])) {
+                throw ValidationException::withMessages(['referral_code' => $problem]);
+            }
+        }
+
         $user = AuthService::register($data, $name);
+        $referral = $referrer ? $referrals->credit($user, $referrer) : null;
 
         return response()->json([
             'message' => 'Usuario registrado exitosamente',
-            'user' => $user
+            'user' => $user,
+            'referral_reward_days' => $referral ? ReferralService::REWARD_DAYS : 0,
         ], 201);
     }
 

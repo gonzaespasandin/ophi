@@ -143,13 +143,31 @@ Route::prefix('/')
             ->name('admin.users.update');
     });
 
+// Invitación de referidos: la app la abre en el registro con el código; si no está instalada, la
+// tienda le pasa el código a la app al instalarla (Install Referrer).
+Route::get('/invitar/{code}', function (string $code) {
+    $referrals = app(\App\Services\ReferralService::class);
+    $referrer = $referrals->referrerFor($code);
+    $available = $referrer && $referrals->remaining($referrer) > 0;
+    $normalized = $available ? $referrer->referral_code : null;
+
+    return view('referral-invite', [
+        'name' => $referrer?->name,
+        'code' => $normalized ? \App\Services\ReferralService::display($normalized) : null,
+        'available' => $available,
+        'days' => \App\Services\ReferralService::REWARD_DAYS,
+        'storeUrl' => 'https://play.google.com/store/apps/details?id='.config('services.google_play.package_name')
+            .($normalized ? '&referrer='.rawurlencode('ophi_ref='.$normalized) : ''),
+    ]);
+})->where('code', '[A-Za-z0-9\-]{16,24}')->middleware('throttle:60,1');
+
 // Invitación a la familia: la app la abre si está instalada; si no, esta página explica cómo seguir.
 Route::get('/vincular/{code}', function (string $code) {
-    $inviter = app(\App\Services\ReferralService::class)->userFor($code);
+    $inviter = app(\App\Services\LinkCodeService::class)->userFor($code);
 
     return view('family-invite', [
         'name' => $inviter?->name,
-        'code' => $inviter ? \App\Services\ReferralService::display($inviter->referral_code) : strtoupper($code),
+        'code' => $inviter ? \App\Services\LinkCodeService::display($inviter->link_code) : strtoupper($code),
         'package' => config('services.google_play.package_name'),
     ]);
 })->where('code', '[A-Za-z0-9 \-]{6,14}')->middleware('throttle:60,1');

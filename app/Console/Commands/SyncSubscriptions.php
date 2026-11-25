@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\ReferralService;
 use App\Services\SubscriptionExpiryService;
 use Illuminate\Console\Command;
 
@@ -12,10 +13,12 @@ class SyncSubscriptions extends Command
 
     protected $description = 'Renueva con Google Play las suscripciones que vencen y pasa a gratis las vencidas';
 
-    public function handle(SubscriptionExpiryService $expiry): int
+    public function handle(SubscriptionExpiryService $expiry, ReferralService $referrals): int
     {
         $counts = $expiry->runDue();
-        $this->info("Renovadas: {$counts['renewed']} · vencidas: {$counts['expired']} · sin cambios: {$counts['unchanged']}");
+        // Meses de referidos de quienes pagan: se aplican corriendo el cobro (intercalados en el plan mensual).
+        $months = $referrals->applyAllPending();
+        $this->info("Renovadas: {$counts['renewed']} · vencidas: {$counts['expired']} · sin cambios: {$counts['unchanged']} · meses de referidos aplicados: {$months}");
 
         return self::SUCCESS;
     }

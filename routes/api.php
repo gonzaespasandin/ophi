@@ -47,7 +47,8 @@ Route::get('/plans', [PlanController::class, 'index']);
 
 
 Route::post('/login', [AuthController::class, 'login']);
-Route::post('/register', [AuthController::class, 'register']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,60');
+Route::get('/referrals/codes/{code}', [ReferralController::class, 'lookup'])->middleware('throttle:20,1');
 Route::post('/logout', [AuthController::class, 'logout']);
 Route::post('/forgot-password', [AuthController::class, 'forgot_password']);
 Route::post('/reset-password', [AuthController::class, 'reset_password']);
@@ -138,7 +139,6 @@ Route::middleware(['auth:sanctum'])
         Route::post('/family/link-requests/{id}/reject', [FamilyLinkController::class, 'reject'])->whereNumber('id');
         Route::get('/family/invitations/{code}', [FamilyLinkController::class, 'invitation'])->middleware('throttle:30,1');
         Route::post('/family/invitations/{code}/accept', [FamilyLinkController::class, 'acceptInvitation'])->middleware('throttle:20,60');
-        Route::post('/referrals/redeem', [ReferralController::class, 'redeem'])->middleware('throttle:10,60');
         Route::get('/favorites', [FavoriteController::class, 'index']);
         Route::post('/favorites/{productId}', [FavoriteController::class, 'store'])->whereNumber('productId');
         Route::delete('/favorites/{productId}', [FavoriteController::class, 'destroy'])->whereNumber('productId');

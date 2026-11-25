@@ -5,21 +5,21 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\FamilyLinkException;
 use App\Services\FamilyLinkService;
-use App\Services\ReferralService;
+use App\Services\LinkCodeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /** Vincular cuentas: el código propio, las solicitudes y las invitaciones. */
 class FamilyLinkController extends Controller
 {
-    public function __construct(private readonly FamilyLinkService $links, private readonly ReferralService $referrals) {}
+    public function __construct(private readonly FamilyLinkService $links, private readonly LinkCodeService $codes) {}
 
     public function code(Request $request): JsonResponse
     {
-        $code = $this->referrals->codeFor($request->user());
+        $code = $this->codes->codeFor($request->user());
 
         return response()->json([
-            'code' => ReferralService::display($code),
+            'code' => LinkCodeService::display($code),
             'invite_url' => url('/vincular/'.$code),
         ]);
     }
@@ -81,7 +81,7 @@ class FamilyLinkController extends Controller
         $inviter = $this->links->inviter($code);
         abort_unless($inviter, 404, 'La invitación no es válida');
 
-        return response()->json(['name' => $inviter->name, 'code' => ReferralService::display($inviter->referral_code)]);
+        return response()->json(['name' => $inviter->name, 'code' => LinkCodeService::display($inviter->link_code)]);
     }
 
     public function acceptInvitation(Request $request, string $code): JsonResponse

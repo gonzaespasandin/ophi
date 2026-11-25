@@ -30,5 +30,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Los tests nunca le mandan nada al Firebase de verdad. -->
+        <env name="FCM_CREDENTIALS" value=""/>
     </php>
 </phpunit>

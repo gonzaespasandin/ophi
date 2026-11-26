@@ -15,8 +15,8 @@ use Illuminate\Validation\ValidationException;
  * - "Mirá esto": un producto escaneado a personas con cuenta (con precio y una
  *   frase opcionales); a cada una le llega como un escaneo propio y contesta
  *   con una reacción predefinida.
- * - "Estoy en el súper": aviso a las cuentas del Hogar para que sumen a su
- *   lista lo que falte (quien está en el súper ve sus listas).
+ * - "Voy al súper" (modo lista del escáner): aviso a las cuentas del Hogar para
+ *   que sumen a su lista lo que falte (quien va al súper ve sus listas).
  */
 class LookShareService
 {
@@ -38,7 +38,7 @@ class LookShareService
     /** Las respuestas que suman el producto a la lista de compras de quien lo mandó. */
     public const POSITIVE = ['yes', 'love'];
 
-    /** Entre dos avisos de "Estoy en el súper" pasan al menos estos minutos. */
+    /** Entre dos avisos de "Voy al súper" pasan al menos estos minutos. */
     public const AT_STORE_COOLDOWN_MINUTES = 30;
 
     public function __construct(private readonly NotificationService $notifications) {}
@@ -105,7 +105,7 @@ class LookShareService
     }
 
     /**
-     * "Estoy en el súper": a las cuentas del Hogar.
+     * "Voy al súper": a las cuentas del Hogar.
      *
      * @return int a cuántas les llegó
      */
@@ -120,7 +120,7 @@ class LookShareService
         if (! $ids) {
             throw ValidationException::withMessages(['at_store' => 'No hay personas con cuenta en tu Hogar.']);
         }
-        $this->notifications->send($ids, 'at_store', "{$user->name} está en el súper", '¿Te falta algo? Sumalo a tu lista de compras: ya la está viendo.', ['user_id' => $user->id]);
+        $this->notifications->send($ids, 'at_store', "{$user->name} va al súper", '¿Te falta algo? Sumalo a tu lista de compras: la va a ver.', ['user_id' => $user->id]);
 
         return count($ids);
     }

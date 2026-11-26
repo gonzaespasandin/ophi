@@ -9,7 +9,7 @@ use App\Services\LookShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** "Mirá esto" y "Estoy en el súper". */
+/** "Mirá esto" y "Voy al súper". */
 class LookShareController extends Controller
 {
     public function __construct(private readonly LookShareService $looks) {}

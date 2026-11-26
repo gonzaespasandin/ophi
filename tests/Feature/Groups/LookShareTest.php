@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** "Mirá esto" entre cuentas y "Estoy en el súper" al Hogar. */
+/** "Mirá esto" entre cuentas y "Voy al súper" al Hogar. */
 class LookShareTest extends TestCase
 {
     use RefreshDatabase;
@@ -98,7 +98,7 @@ class LookShareTest extends TestCase
         $amigo = $this->linked($gon, 'Amigo', home: false);
 
         $this->actingAs($gon)->postJson('/api/household/at-store')->assertOk()->assertJson(['sent' => 1]);
-        $this->assertSame('Gon está en el súper', $this->inbox($lu, 'at_store')->first()->title);
+        $this->assertSame('Gon va al súper', $this->inbox($lu, 'at_store')->first()->title);
         $this->assertCount(0, $this->inbox($amigo, 'at_store'));
 
         $this->actingAs($gon)->postJson('/api/household/at-store')->assertStatus(422);

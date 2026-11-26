@@ -58,11 +58,29 @@ class LookShareTest extends TestCase
         $this->assertSame($product->id, $look->product_id);
 
         $this->actingAs($lu)->postJson("/api/looks/{$look->id}/reaction", ['reaction' => 'yes'])->assertOk();
-        $this->assertSame('Lu: ¡Sí, dale!', $this->inbox($gon, 'look_reaction')->first()->title);
+        $reaction = $this->inbox($gon, 'look_reaction')->first();
+        $this->assertSame('Lu: ¡Sí, dale!', $reaction->title);
+        $this->assertSame('Sobre Galletitas. Lo sumamos a tu lista de compras.', $reaction->body);
+        // Un sí: va a la lista de compras de quien lo mandó.
+        $this->assertTrue(\App\Models\ShoppingListItem::where('owner_id', $gon->id)->where('product_id', $product->id)->exists());
         // Una sola respuesta.
         $this->actingAs($lu)->postJson("/api/looks/{$look->id}/reaction", ['reaction' => 'no'])->assertStatus(422);
         // Solo quien lo recibió contesta.
         $this->actingAs($gon)->postJson("/api/looks/{$look->id}/reaction", ['reaction' => 'no'])->assertNotFound();
+    }
+
+    public function test_una_respuesta_negativa_no_toca_la_lista(): void
+    {
+        $gon = User::factory()->create(['name' => 'Gon']);
+        $lu = $this->linked($gon, 'Lu');
+        $product = $this->product();
+        $this->actingAs($gon)->postJson('/api/looks', ['product_id' => $product->id, 'recipient_ids' => [$lu->id]])->assertOk();
+        $look = $this->inbox($lu, 'look_this')->first();
+
+        $this->actingAs($lu)->postJson("/api/looks/{$look->id}/reaction", ['reaction' => 'have'])->assertOk();
+
+        $this->assertFalse(\App\Models\ShoppingListItem::where('owner_id', $gon->id)->exists());
+        $this->assertSame('Sobre Galletitas.', $this->inbox($gon, 'look_reaction')->first()->body);
     }
 
     public function test_solo_a_cuentas_que_tiene_agregadas(): void

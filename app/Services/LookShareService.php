@@ -35,6 +35,9 @@ class LookShareService
         'later' => 'Otro día',
     ];
 
+    /** Las respuestas que suman el producto a la lista de compras de quien lo mandó. */
+    public const POSITIVE = ['yes', 'love'];
+
     /** Entre dos avisos de "Estoy en el súper" pasan al menos estos minutos. */
     public const AT_STORE_COOLDOWN_MINUTES = 30;
 
@@ -80,9 +83,22 @@ class LookShareService
         $notification->update(['data' => array_merge($data, ['reaction' => $reaction])]);
 
         $product = $notification->product_id ? Product::find($notification->product_id) : null;
-        $this->notifications->send((int) $data['user_id'], 'look_reaction', "{$user->name}: ".self::REACTIONS[$reaction], $product ? 'Sobre '.$product->name : '', [
+        $senderId = (int) $data['user_id'];
+        // Un sí: el producto va a la lista de compras de quien lo mandó (si ya estaba, queda una vez).
+        $added = false;
+        if ($product && in_array($reaction, self::POSITIVE, true)) {
+            try {
+                app(ShoppingListService::class)->add($user, $senderId, $product->id, null);
+                $added = true;
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException) {
+                // La lista está llena: la respuesta llega igual.
+            }
+        }
+        $body = $product ? 'Sobre '.$product->name.($added ? '. Lo sumamos a tu lista de compras.' : '.') : '';
+        $this->notifications->send($senderId, 'look_reaction', "{$user->name}: ".self::REACTIONS[$reaction], $body, [
             'user_id' => $user->id,
             'reaction' => $reaction,
+            'added_to_list' => $added,
         ], $product?->id);
 
         return $notification;

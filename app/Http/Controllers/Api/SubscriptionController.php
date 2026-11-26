@@ -38,8 +38,8 @@ class SubscriptionController extends Controller
     public function givePremium() {
         $user = User::with(['subscription'])
         ->find(Auth::id());
-        if($user->isPremium()) {
-            // Si ya es premium, no vamos a renovarle el plan gratis.
+        if($user->isPremium() && request()->query('plan') !== 'hogar') {
+            // Si ya es premium, no vamos a renovarle el plan gratis (salvo para pasar al plan hogar).
             return;
         }
         $userId = Auth::id();
@@ -47,12 +47,14 @@ class SubscriptionController extends Controller
             DB::transaction(function () use ($userId) {
                 $userPlan = Subscription::where('user_id', $userId)->firstOrFail();
                 $premiumPlan = Plan::findOrFail(2);
+                // ?plan=hogar: el plan hogar, para probarlo sin Google Play.
+                $household = request()->query('plan') === 'hogar';
                 $payment = Payment::create([
                     'user_id' => $userId,
-                    'amount' => $premiumPlan->price_per_month,
+                    'amount' => $premiumPlan->price_per_month * ($household ? 2 : 1),
                     'type' => 'transaction',
                     'method' => 'manual',
-                    'metadata' => ['source' => 'give_premium'],
+                    'metadata' => array_filter(['source' => 'give_premium', 'base_plan_id' => $household ? config('services.google_play.household_base_plan_id') : null]),
                 ]);
 
                 $userPlan->update([

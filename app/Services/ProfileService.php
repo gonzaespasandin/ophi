@@ -107,7 +107,10 @@ class ProfileService
             $data = array_intersect_key($data, ['ingredients' => true, 'care' => true, 'custom_terms' => true]);
         }
 
-        return DB::transaction(function () use ($profile, $data) {
+        $before = $profile->ingredients->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $termsBefore = array_values($profile->custom_terms ?? []);
+
+        $saved = DB::transaction(function () use ($profile, $data) {
             if (array_key_exists('name', $data)) {
                 $profile->name = $data['name'];
             }
@@ -136,6 +139,11 @@ class ProfileService
 
             return $profile->load('ingredients');
         });
+
+        // A quienes tienen agregado este perfil: cambió lo que no puede comer.
+        app(ProfileChangeNotifier::class)->changed($saved, Auth::user(), $before, $termsBefore);
+
+        return $saved;
     }
 
     public function destroy(int $id): void

@@ -88,7 +88,8 @@ class LookShareService
         $added = false;
         if ($product && in_array($reaction, self::POSITIVE, true)) {
             try {
-                app(ShoppingListService::class)->add($user, $senderId, $product->id, null);
+                $lists = app(ShoppingListService::class);
+                $lists->add($user, $lists->defaultList(User::findOrFail($senderId)), $product->id);
                 $added = true;
             } catch (\Symfony\Component\HttpKernel\Exception\HttpException) {
                 // La lista está llena: la respuesta llega igual.

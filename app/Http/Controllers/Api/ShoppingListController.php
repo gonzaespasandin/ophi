@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/** La lista de compras compartida con la familia. */
+/** Las listas de compras: las propias (varias, con nombre) y las de las personas del Hogar. */
 class ShoppingListController extends Controller
 {
     public function __construct(private readonly ShoppingListService $lists) {}
@@ -19,13 +19,47 @@ class ShoppingListController extends Controller
         return response()->json($this->lists->listsFor($request->user()));
     }
 
-    public function store(Request $request, int $ownerId): JsonResponse
+    public function create(Request $request): JsonResponse
     {
-        abort_unless($this->lists->canAccess($request->user(), $ownerId), 404);
+        $data = $request->validate(['name' => 'required|string|max:40'], ['name.required' => 'Ponele un nombre a la lista']);
+        $list = $this->lists->create($request->user(), $data['name']);
+
+        return response()->json($this->lists->listPayload($list, $request->user()), 201);
+    }
+
+    public function rename(Request $request, int $id): JsonResponse
+    {
+        $list = $this->lists->ownList($request->user(), $id);
+        $data = $request->validate(['name' => 'required|string|max:40'], ['name.required' => 'Ponele un nombre a la lista']);
+        $list->update(['name' => trim($data['name'])]);
+
+        return response()->json($this->lists->listPayload($list, $request->user()));
+    }
+
+    /** Solo quien la creó la borra, con todo lo que tiene. */
+    public function delete(Request $request, int $id): Response
+    {
+        $this->lists->ownList($request->user(), $id)->delete();
+
+        return response()->noContent();
+    }
+
+    /** Destilda todo para volver a usarla. */
+    public function reset(Request $request, int $id): JsonResponse
+    {
+        $list = $this->lists->visibleList($request->user(), $id);
+        $this->lists->reset($list);
+
+        return response()->json($this->lists->listPayload($list, $request->user()));
+    }
+
+    public function store(Request $request, int $id): JsonResponse
+    {
+        $list = $this->lists->visibleList($request->user(), $id);
         // La lista se arma con productos de la base: así cada uno muestra si es apto para la familia.
         $data = $request->validate(['product_id' => 'required|integer|exists:products,id'], ['product_id.required' => 'Elegí un producto']);
 
-        $item = $this->lists->add($request->user(), $ownerId, $data['product_id'], null);
+        $item = $this->lists->add($request->user(), $list, $data['product_id']);
 
         return response()->json($this->lists->payload($item, $request->user()), 201);
     }
@@ -35,6 +69,7 @@ class ShoppingListController extends Controller
         $item = $this->item($request, $id);
         $data = $request->validate(['checked' => 'required|boolean']);
         $item->update(['checked' => $data['checked']]);
+        $item->list?->touch();
 
         return response()->json($this->lists->payload($item, $request->user()));
     }
@@ -54,11 +89,10 @@ class ShoppingListController extends Controller
         return response()->noContent();
     }
 
-    /** Borra lo ya tachado. */
-    public function clearChecked(Request $request, int $ownerId): Response
+    /** Borra lo ya tachado de una lista. */
+    public function clearChecked(Request $request, int $id): Response
     {
-        abort_unless($this->lists->canAccess($request->user(), $ownerId), 404);
-        ShoppingListItem::where('owner_id', $ownerId)->where('checked', true)->delete();
+        $this->lists->visibleList($request->user(), $id)->items()->where('checked', true)->delete();
 
         return response()->noContent();
     }

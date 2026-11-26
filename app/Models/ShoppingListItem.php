@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ShoppingListItem extends Model
 {
-    protected $fillable = ['owner_id', 'product_id', 'text', 'checked', 'added_by'];
+    protected $fillable = ['owner_id', 'shopping_list_id', 'product_id', 'text', 'checked', 'added_by'];
 
     protected function casts(): array
     {
@@ -17,6 +17,11 @@ class ShoppingListItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function list(): BelongsTo
+    {
+        return $this->belongsTo(ShoppingList::class, 'shopping_list_id');
     }
 
     public function addedBy(): BelongsTo

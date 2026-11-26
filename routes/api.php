@@ -135,8 +135,12 @@ Route::middleware(['auth:sanctum'])
         Route::get('/categories/browse', [SafeProductsController::class, 'categories']);
         Route::get('/categories/{id}/safe-products', [SafeProductsController::class, 'inCategory'])->whereNumber('id');
         Route::get('/shopping-lists', [ShoppingListController::class, 'index']);
-        Route::post('/shopping-lists/{ownerId}/items', [ShoppingListController::class, 'store'])->whereNumber('ownerId')->middleware('throttle:60,1');
-        Route::delete('/shopping-lists/{ownerId}/checked', [ShoppingListController::class, 'clearChecked'])->whereNumber('ownerId');
+        Route::post('/shopping-lists', [ShoppingListController::class, 'create'])->middleware('throttle:30,1');
+        Route::patch('/shopping-lists/{id}', [ShoppingListController::class, 'rename'])->whereNumber('id');
+        Route::delete('/shopping-lists/{id}', [ShoppingListController::class, 'delete'])->whereNumber('id');
+        Route::post('/shopping-lists/{id}/reset', [ShoppingListController::class, 'reset'])->whereNumber('id');
+        Route::post('/shopping-lists/{id}/items', [ShoppingListController::class, 'store'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::delete('/shopping-lists/{id}/checked', [ShoppingListController::class, 'clearChecked'])->whereNumber('id');
         Route::delete('/shopping-lists/products/{productId}', [ShoppingListController::class, 'removeProduct'])->whereNumber('productId');
         Route::patch('/shopping-list-items/{id}', [ShoppingListController::class, 'update'])->whereNumber('id');
         Route::delete('/shopping-list-items/{id}', [ShoppingListController::class, 'destroy'])->whereNumber('id');

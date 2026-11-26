@@ -23,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
             return route('login.show');
         });
 
+        // Cada ruta limitada lleva su propio contador (el de Laravel es uno por cuenta para todas).
+        $middleware->alias(['throttle' => \App\Http\Middleware\ThrottlePerRoute::class]);
+
         // 👉 Esto es CLAVE para Sanctum + SPA
         $middleware->appendToGroup('api', EnsureFrontendRequestsAreStateful::class);
 

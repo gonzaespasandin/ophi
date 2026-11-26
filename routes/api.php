@@ -59,6 +59,18 @@ Route::post('/reset-password', [AuthController::class, 'reset_password']);
 Route::get('/user-profiles', [ProfileController::class, 'get_auth_user_profiles'])->middleware('auth:sanctum');
 Route::post('/profiles', [ProfileController::class, 'store'])->middleware('auth:sanctum');
 Route::put('/profiles/{id}', [ProfileController::class, 'update'])->middleware('auth:sanctum');
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/groups', [\App\Http\Controllers\Api\GroupController::class, 'index']);
+    Route::post('/groups', [\App\Http\Controllers\Api\GroupController::class, 'store'])->middleware('throttle:30,1');
+    Route::put('/groups/active', [\App\Http\Controllers\Api\GroupController::class, 'active']);
+    Route::put('/groups/{group}', [\App\Http\Controllers\Api\GroupController::class, 'update'])->whereNumber('group');
+    Route::delete('/groups/{group}', [\App\Http\Controllers\Api\GroupController::class, 'destroy'])->whereNumber('group');
+    Route::get('/household', [\App\Http\Controllers\Api\HouseholdPlanController::class, 'show']);
+    Route::put('/household/seats', [\App\Http\Controllers\Api\HouseholdPlanController::class, 'seats']);
+    Route::post('/household/at-store', [\App\Http\Controllers\Api\LookShareController::class, 'atStore'])->middleware('throttle:6,1');
+    Route::post('/looks', [\App\Http\Controllers\Api\LookShareController::class, 'share'])->middleware('throttle:30,1');
+    Route::post('/looks/{notification}/reaction', [\App\Http\Controllers\Api\LookShareController::class, 'react'])->whereNumber('notification')->middleware('throttle:30,1');
+});
 Route::put('/profiles/{id}/hidden', [ProfileController::class, 'hide'])->whereNumber('id')->middleware('auth:sanctum');
 Route::delete('/profiles/{id}', [ProfileController::class, 'destroy'])->middleware('auth:sanctum');
 Route::middleware('auth:sanctum')->group(function () {

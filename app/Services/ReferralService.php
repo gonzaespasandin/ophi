@@ -111,9 +111,7 @@ class ReferralService
         if (! $latest || $latest->type === 'trial') {
             return 'free';
         }
-        $annual = config('services.google_play.annual_base_plan_id');
-
-        return $annual && ($latest->metadata['base_plan_id'] ?? null) === $annual ? 'annual' : 'monthly';
+        return \App\Support\PlayPlans::isAnnual($latest->metadata['base_plan_id'] ?? null) ? 'annual' : 'monthly';
     }
 
     public static function limitFor(string $plan): int

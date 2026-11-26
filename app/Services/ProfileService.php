@@ -59,8 +59,17 @@ class ProfileService
             'updated_at' => $profile->updated_at,
             'ingredients' => $profile->ingredients->values(),
             'ingredient_ids' => $ingredientIds,
-            // Esta cuenta lo ocultó: se sigue viendo en la familia, pero no cuenta al escanear.
+            // Hoy no cuenta al escanear: no es el perfil propio ni está en un grupo activo.
             'hidden' => Auth::check() && in_array((int) $profile->id, Auth::user()->hiddenProfileIds(), true),
+            // Es la persona de otra cuenta (vinculada): se le pueden mandar cosas ("Mirá esto").
+            'has_account' => (bool) $profile->is_main && Auth::check() && (int) $profile->owner_id !== (int) Auth::id(),
+            // En qué grupos de esta cuenta está (Hogar, grupos y eventos vigentes).
+            'group_ids' => Auth::check() ? DB::table('group_profile')
+                ->join('groups', 'groups.id', '=', 'group_profile.group_id')
+                ->where('groups.owner_id', Auth::id())
+                ->where('group_profile.profile_id', $profile->id)
+                ->where(fn ($q) => $q->whereNull('groups.ends_at')->orWhere('groups.ends_at', '>', now()))
+                ->pluck('groups.id')->map(fn ($id) => (int) $id)->values()->all() : [],
             // Lo que evita y no está en la lista: se busca por nombre en el envase.
             'custom_terms' => array_values($profile->custom_terms ?? []),
             // Las restricciones que toleran trazas ("puede contener"): id => 1.
@@ -92,6 +101,8 @@ class ProfileService
             $profile->save();
 
             $profile->ingredients()->attach($data['ingredients'] ?? []);
+            // Una persona nueva sin cuenta: entra a Personas y al Hogar.
+            app(GroupService::class)->addToHome(Auth::user(), $profile->id);
 
             return $profile;
         });

@@ -87,18 +87,28 @@ class User extends Authenticatable implements CanResetPasswordContract
     }
 
     /**
-     * Los perfiles que cuentan al escanear: los visibles menos los que esta
-     * cuenta ocultó.
+     * Los perfiles que cuentan al escanear: el principal propio siempre, más las
+     * personas de los grupos activos (los eventos, mientras no venzan).
      */
     public function scanProfiles(): Builder
     {
-        return $this->visibleProfiles()->whereNotIn('profiles.id', fn ($hidden) => $hidden->select('profile_id')->from('hidden_profiles')->where('user_id', $this->id));
+        return $this->visibleProfiles()->where(function (Builder $query) {
+            $query->where(fn (Builder $own) => $own->where('profiles.owner_id', $this->id)->where('profiles.is_main', true))
+                ->orWhereIn('profiles.id', fn ($members) => $members->select('group_profile.profile_id')
+                    ->from('group_profile')
+                    ->join('groups', 'groups.id', '=', 'group_profile.group_id')
+                    ->where('groups.owner_id', $this->id)
+                    ->where('groups.is_active', true)
+                    ->where(fn ($end) => $end->whereNull('groups.ends_at')->orWhere('groups.ends_at', '>', now())));
+        });
     }
 
-    /** @return array<int, int> los perfiles que esta cuenta ocultó */
+    /** @return array<int, int> los perfiles que ve pero hoy no cuentan al escanear */
     public function hiddenProfileIds(): array
     {
-        return \Illuminate\Support\Facades\DB::table('hidden_profiles')->where('user_id', $this->id)->pluck('profile_id')->map(fn ($id) => (int) $id)->all();
+        $scan = $this->scanProfiles()->pluck('profiles.id')->map(fn ($id) => (int) $id)->all();
+
+        return $this->visibleProfiles()->pluck('profiles.id')->map(fn ($id) => (int) $id)->diff($scan)->values()->all();
     }
 
     /** Avisos de la app (tabla notifications propia; no las de Laravel de Notifiable). */
@@ -153,7 +163,10 @@ class User extends Authenticatable implements CanResetPasswordContract
     public function isPremium(): bool
     {
         // Premium pago o, si no, un regalo vigente (por ejemplo, por una invitación).
-        return $this->hasPaidPremium() || app(PremiumGrantService::class)->active($this, false) !== null;
+        return $this->hasPaidPremium()
+            || app(PremiumGrantService::class)->active($this, false) !== null
+            // Un lugar en el plan hogar de otra persona.
+            || app(\App\Services\HouseholdPlanService::class)->coveredBy($this) !== null;
     }
 
     /** Premium por suscripción (Google Play o la web), sin contar regalos. */

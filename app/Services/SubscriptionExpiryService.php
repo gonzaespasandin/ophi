@@ -87,7 +87,7 @@ class SubscriptionExpiryService
 
         if ($google->grantsAccess() && $google->expiresAt && $google->expiresAt->isFuture()) {
             if ($google->expiresAt->gt($end)) {
-                $this->recordRenewal($subscription, $payment, $google->expiresAt, $google->isAnnual(config('services.google_play.annual_base_plan_id')));
+                $this->recordRenewal($subscription, $payment, $google->expiresAt, \App\Support\PlayPlans::isAnnual($google->basePlanId), \App\Support\PlayPlans::isHousehold($google->basePlanId));
 
                 return 'renewed';
             }
@@ -120,12 +120,13 @@ class SubscriptionExpiryService
         }
     }
 
-    private function recordRenewal(Subscription $subscription, Payment $payment, \DateTimeInterface $expiresAt, bool $annual): void
+    private function recordRenewal(Subscription $subscription, Payment $payment, \DateTimeInterface $expiresAt, bool $annual, bool $household = false): void
     {
         $plan = Plan::find(2);
         Payment::create([
             'user_id' => $subscription->user_id,
-            'amount' => $annual ? ($plan?->price_per_year ?? 0) : ($plan?->price_per_month ?? 0),
+            // El plan hogar cuesta como dos cuentas.
+            'amount' => ($household ? 2 : 1) * ($annual ? ($plan?->price_per_year ?? 0) : ($plan?->price_per_month ?? 0)),
             'type' => 'transaction',
             'method' => 'google_play',
             'metadata' => array_merge($payment->metadata ?? [], [

@@ -67,10 +67,13 @@ class ProfileController extends Controller
         $data = $request->validate(['hidden' => 'required|boolean']);
         $user = $request->user();
         abort_unless($user->visibleProfiles()->where('profiles.id', $id)->exists(), 404);
+        // Compatibilidad con las versiones que ocultaban perfiles: ahora cuenta al escanear quien está en un grupo activo.
+        $groups = app(\App\Services\GroupService::class);
         if ($data['hidden']) {
-            DB::table('hidden_profiles')->insertOrIgnore(['user_id' => $user->id, 'profile_id' => $id]);
+            $groups->forget($user, $id);
         } else {
-            DB::table('hidden_profiles')->where('user_id', $user->id)->where('profile_id', $id)->delete();
+            $groups->addToHome($user, $id);
+            $groups->home($user)->update(['is_active' => true]);
         }
 
         return response()->json(['message' => $data['hidden'] ? 'Perfil oculto: no se tiene en cuenta al escanear' : 'El perfil vuelve a contar al escanear', 'hidden' => (bool) $data['hidden']]);

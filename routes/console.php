@@ -13,3 +13,5 @@ Schedule::command('anmat:import --gluten-free')->weeklyOn(1, '04:00')->withoutOv
 Schedule::command('anmat:import --recalls')->everyFourHours()->withoutOverlapping();
 // Premium vence: renovaciones de Google Play (antes de vencer) y vencimientos del resto.
 Schedule::command('subscriptions:sync')->hourly()->withoutOverlapping();
+// Los eventos que ya terminaron se borran solos.
+Schedule::call(fn () => app(\App\Services\GroupService::class)->purgeExpired())->hourly()->name('groups:purge-expired')->withoutOverlapping();

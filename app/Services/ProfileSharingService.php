@@ -53,6 +53,7 @@ class ProfileSharingService
         }
 
         $profile->sharedUsers()->syncWithoutDetaching([$user->id => ['can_edit' => true]]);
+        app(GroupService::class)->addToHome($user, $profile->id);
 
         return $profile;
     }
@@ -60,6 +61,7 @@ class ProfileSharingService
     /** Quien veía el perfil lo saca de su hogar: se le avisa a la persona dueña. */
     public function leave(User $user, Profile $profile): void
     {
+        app(GroupService::class)->forget($user, $profile->id);
         if ($profile->sharedUsers()->detach($user->id) && $profile->owner_id) {
             $this->notifications->send(
                 (int) $profile->owner_id,
@@ -74,6 +76,9 @@ class ProfileSharingService
     /** La persona dueña deja de compartir su perfil con alguien: se le avisa a quien lo veía. */
     public function removeMember(Profile $profile, int $userId): void
     {
+        if ($member = User::find($userId)) {
+            app(GroupService::class)->forget($member, $profile->id);
+        }
         if ($profile->sharedUsers()->detach($userId)) {
             $owner = $profile->owner_id ? User::find($profile->owner_id) : null;
             $name = $owner?->name ?? $profile->name;

@@ -208,6 +208,9 @@ class FamilyLinkService
 
     private function link(User $owner, User $target): void
     {
-        DB::table('profile_user')->insertOrIgnore(['profile_id' => $this->mainProfile($target)->id, 'user_id' => $owner->id, 'can_edit' => false]);
+        $profileId = $this->mainProfile($target)->id;
+        DB::table('profile_user')->insertOrIgnore(['profile_id' => $profileId, 'user_id' => $owner->id, 'can_edit' => false]);
+        // Entra a Personas y al Hogar (después se puede mover a otros grupos).
+        app(GroupService::class)->addToHome($owner, $profileId);
     }
 }

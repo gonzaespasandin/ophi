@@ -7,6 +7,10 @@ name: ophim
 x-backend: &backend
   image: ophim-backend:latest
   restart: unless-stopped
+  # bootstrap/app.php lee TRUSTED_PROXIES antes de cargar el .env: tiene que ser variable de entorno
+  # de verdad. Así los links salen con https (Cloudflare manda X-Forwarded-Proto).
+  environment:
+    TRUSTED_PROXIES: "*"
   volumes:
     - ./laravel.env:/var/www/html/.env:ro
     - ./storage:/var/www/html/storage

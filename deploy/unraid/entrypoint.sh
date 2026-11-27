@@ -29,7 +29,8 @@ case "${1:-app}" in
     app)
         wait_for_db
         as_www php artisan migrate --force
-        as_www php artisan config:cache
+        # Sin config:cache: con la config en caché, env('TRUSTED_PROXIES') de bootstrap/app.php da null
+        # y los links salen con http aunque entren por https desde Cloudflare.
         as_www php artisan view:cache
         exec apache2-foreground
         ;;

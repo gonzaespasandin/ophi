@@ -1,0 +1,62 @@
+# Backend de ophi (app móvil) en Unraid, aparte de la demo web: todo lleva el prefijo "ophim".
+# Vive en /mnt/user/appdata/ophim: el código en ./src, la config de Laravel en ./laravel.env
+# y las contraseñas de la base en ./.env. Cloudflare: el túnel que ya corre en Unraid
+# (Unraid-Cloudflared-Tunnel) manda apiophim.arcxvi.stream a http://10.10.20.20:8095.
+name: ophim
+
+x-backend: &backend
+  image: ophim-backend:latest
+  restart: unless-stopped
+  volumes:
+    - ./laravel.env:/var/www/html/.env:ro
+    - ./storage:/var/www/html/storage
+  depends_on:
+    db:
+      condition: service_healthy
+  networks: [ophim]
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: ophim-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ophim
+      MYSQL_USER: ophim
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Falta DB_ROOT_PASSWORD en .env}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - ./mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks: [ophim]
+
+  app:
+    <<: *backend
+    container_name: ophim-app
+    build:
+      context: ./src
+      dockerfile: deploy/unraid/Dockerfile
+    command: ["app"]
+    # El túnel de Cloudflare entra por acá (y en la red local responde directo).
+    ports:
+      - "${APP_PORT:-8095}:80"
+
+  worker:
+    <<: *backend
+    container_name: ophim-worker
+    command: ["worker"]
+
+  scheduler:
+    <<: *backend
+    container_name: ophim-scheduler
+    command: ["scheduler"]
+
+networks:
+  ophim:
+    name: ophim
